@@ -451,6 +451,163 @@ body {
 }
 .result-return[hidden] { display: none; }
 
+/* ---------- 로또 6/45 용지 표시 ---------- */
+.result-lotto {
+  margin: 6px 0 10px;
+}
+.result-lotto[hidden] { display: none; }
+
+.lotto-ticket {
+  --ball: clamp(31px, 9.4vw, 38px);
+  width: 100%;
+  min-width: 0;
+  padding: 10px 10px 9px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.lotto-ticket.compact {
+  --ball: clamp(27px, 8vw, 31px);
+  padding: 8px 8px 7px;
+  border-radius: 10px;
+}
+
+.lotto-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-bottom: 7px;
+  margin-bottom: 7px;
+  border-bottom: 1px dashed var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.lotto-draw {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.lotto-ticket.compact .lotto-draw { font-size: 15px; }
+
+.lotto-sep {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.lotto-count {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.lotto-count b {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.lotto-ticket.compact .lotto-count { font-size: 12.5px; }
+.lotto-ticket.compact .lotto-count b { font-size: 14px; }
+
+.lotto-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lotto-ticket.compact .lotto-rows { gap: 5px; }
+
+.lotto-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.lotto-letter {
+  flex: none;
+  width: 16px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.lotto-ticket.compact .lotto-letter {
+  width: 14px;
+  font-size: 12px;
+}
+
+.lotto-balls {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* 번호 공: 동행복권 공식 공 색 계열(1~10 노랑 / 11~20 파랑 / 21~30 빨강 / 31~40 회색 / 41~45 초록).
+ * 어두운 글자(#0f172a)를 써서 라이트·다크 모드 모두 대비 6.7:1 이상(노랑 11.0 / 파랑 9.5 / 빨강 6.7 / 회색 9.1 / 초록 10.8). */
+.ball {
+  flex: none;
+  width: var(--ball, 34px);
+  height: var(--ball, 34px);
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Roboto Mono", monospace;
+  font-size: calc(var(--ball, 34px) * 0.42);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #0f172a;
+  box-shadow: inset 0 -2px 0 rgba(15, 23, 42, 0.2), 0 1px 2px rgba(15, 23, 42, 0.28);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ball.b1 { background: #fbc400; }
+.ball.b2 { background: #69c8f2; }
+.ball.b3 { background: #ff7272; }
+.ball.b4 { background: #b4bab7; }
+.ball.b5 { background: #b0d840; }
+
+@media (prefers-color-scheme: dark) {
+  .ball { box-shadow: inset 0 -2px 0 rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.18); }
+}
+
+/* ---------- 원문 보기 토글·원문 상자 ---------- */
+.raw-toggle {
+  margin: 0 0 8px;
+}
+
+.raw-box {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.raw-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Roboto Mono", monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text);
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+  cursor: text;
+}
+
 /* ---------- 기록 ---------- */
 .bulk-return.result-return { margin-top: 0; margin-bottom: 12px; }
 
@@ -464,6 +621,16 @@ body {
 }
 
 .history-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.history-summary {
+  margin: -2px 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-summary[hidden] { display: none; }
 
 /* 전체 복사·목록 공유: 기록 헤더 아래 독립된 2열 큰 버튼 행 */
 .bulk-actions {

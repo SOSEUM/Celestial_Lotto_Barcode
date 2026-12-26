@@ -15,7 +15,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=5">
+  <link rel="stylesheet" href="./styles.css?v=6">
 </head>
 <body>
   <div class="app">
@@ -84,9 +84,14 @@
           <span class="result-time" id="resultTime"></span>
         </div>
         <div class="result-code" id="resultCode">—</div>
+        <div id="resultLotto" class="result-lotto" hidden></div>
         <div class="result-meta">
           <span class="format-tag" id="resultFormat">형식</span>
           <span class="result-note" id="resultNote"></span>
+        </div>
+        <button id="btnToggleRaw" class="btn small raw-toggle" type="button" aria-expanded="false" aria-controls="resultRawText" hidden>원문 보기</button>
+        <div id="resultRaw" class="raw-box" hidden>
+          <div id="resultRawText" class="raw-text"></div>
         </div>
         <img id="resultThumb" class="result-thumb" alt="인식 순간 미리보기" decoding="async" hidden>
         <div class="result-actions">
@@ -106,6 +111,8 @@
             <button id="btnClear" class="btn small danger" type="button">전체 삭제</button>
           </div>
         </div>
+
+        <p id="historySummary" class="history-summary" hidden></p>
 
         <div class="bulk-actions">
           <button id="btnCopyAll" class="btn primary" type="button" disabled>전체 복사</button>
@@ -133,6 +140,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./zxing.min.js" defer></script>
-  <script src="./app.js?v=5" defer></script>
+  <script src="./app.js?v=6" defer></script>
 </body>
 </html>

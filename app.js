@@ -55,6 +55,10 @@
     scanHint: $('scanHint'),
     resultCard: $('resultCard'),
     resultCode: $('resultCode'),
+    resultLotto: $('resultLotto'),
+    btnToggleRaw: $('btnToggleRaw'),
+    resultRaw: $('resultRaw'),
+    resultRawText: $('resultRawText'),
     resultFormat: $('resultFormat'),
     resultTime: $('resultTime'),
     resultNote: $('resultNote'),
@@ -72,6 +76,7 @@
     clearConfirm: $('clearConfirm'),
     btnClearYes: $('btnClearYes'),
     btnClearNo: $('btnClearNo'),
+    historySummary: $('historySummary'),
     historyList: $('historyList'),
     historyEmpty: $('historyEmpty'),
     toast: $('toast')
@@ -98,6 +103,7 @@
   let lastFrameDetectedAt = 0;
   let lastAccepted = { code: null, ts: 0 };
   let lastResult = null;         // { code, format, ts }
+  let resultRawOpen = false;     // 마지막 결과 카드의 '원문 보기' 펼침 상태 (새 인식·새 기록마다 접힘)
   let lastCapture = null;        // { blob, url, ts } — 인식 순간 이미지, 메모리에 마지막 1장만 유지
   let captureSeq = 0;
 
@@ -257,10 +263,131 @@
     } catch (e) { /* 무시 */ }
   }
 
+  // ---------- 로또 6/45 QR ----------
+  // Celestial Lotto(core.js)의 parseQr와 같은 규칙으로 동행복권 로또 6/45 종이 복권 QR을 푼다.
+  // 모양: 주소?v=회차 + (글자 1개 + 번호 12자리) x 게임 수 + 뒤에 붙는 발행 번호
+  // 번호를 고르지 않은 칸은 000000000000 으로 들어온다.
+  const LOTTO_HOST_RE = /(^|\.)(dhlottery\.co\.kr|645lotto\.net|nlotto\.co\.kr)$/i;
+  const LOTTO_LETTERS = 'ABCDEFGHIJ';
+
+  function isLottoGame(nums) {
+    return Array.isArray(nums) && nums.length === 6 && new Set(nums).size === 6 &&
+      nums.every((n) => Number.isInteger(n) && n >= 1 && n <= 45);
+  }
+
+  function parseLottoQr(text) {
+    const raw = String(text == null ? '' : text).trim();
+    const fail = (code) => ({ ok: false, code, raw });
+    // 주소 바로 뒤에는 /, ?, #만 올 수 있다. '진짜주소@가짜주소' 모양을 막는다.
+    const m = /^(?:https?:\/\/)?([a-z0-9.-]+)(?::\d{1,5})?(?:[/?#]|$)/i.exec(raw);
+    const host = m ? m[1].toLowerCase() : '';
+    if (!LOTTO_HOST_RE.test(host)) return fail('not-lottery');
+    const v = /^[^?#\s]*\?(?:[^#\s]*&)?v=([^&#\s]+)/i.exec(raw); // # 뒤에 있는 것은 주소의 값이 아니다
+    if (!v) return fail('other-lottery');
+    const body = /^(\d{1,5})((?:[a-z]\d{12})+)(\d*)$/i.exec(v[1]);
+    if (!body) return fail('other-lottery');
+    const draw = parseInt(body[1], 10);
+    if (draw < 1) return fail('other-lottery');
+    const games = [];
+    let unreadable = 0;
+    for (const part of body[2].match(/[a-z]\d{12}/gi)) {
+      const digits = part.slice(1);
+      if (/^0+$/.test(digits)) continue;
+      const nums = digits.match(/\d{2}/g).map(Number);
+      if (isLottoGame(nums)) games.push({ nums: nums.slice().sort((x, y) => x - y), t: part[0].toLowerCase() });
+      else unreadable++;
+    }
+    if (!games.length) return fail('no-games');
+    return { ok: true, draw, games, unreadable, serial: body[3] || '', raw };
+  }
+
+  function lottoBallBand(n) {
+    return n <= 10 ? 1 : n <= 20 ? 2 : n <= 30 ? 3 : n <= 40 ? 4 : 5;
+  }
+
+  // 로또 용지 모양: 상단 '1256회 · 5게임'(게임 수 굵게), 아래 A~E 행에 2자리 고정폭 번호 공 6개
+  function buildLottoTicket(lotto, compact) {
+    const el = document.createElement('div');
+    el.className = compact ? 'lotto-ticket compact' : 'lotto-ticket';
+    el.setAttribute('role', 'group');
+    const games = lotto.games;
+    const rowsLabel = games.map((g, i) => `${LOTTO_LETTERS[i] || i + 1} ${g.nums.map(pad2).join(' ')}`).join(', ');
+    el.setAttribute('aria-label', `로또 ${lotto.draw}회 ${games.length}게임: ${rowsLabel}`);
+
+    const head = document.createElement('div');
+    head.className = 'lotto-head';
+    const drawEl = document.createElement('span');
+    drawEl.className = 'lotto-draw';
+    drawEl.textContent = `${lotto.draw}회`;
+    const sep = document.createElement('span');
+    sep.className = 'lotto-sep';
+    sep.setAttribute('aria-hidden', 'true');
+    sep.textContent = '·';
+    const countEl = document.createElement('span');
+    countEl.className = 'lotto-count';
+    const countB = document.createElement('b');
+    countB.textContent = `${games.length}게임`;
+    countEl.appendChild(countB);
+    head.appendChild(drawEl);
+    head.appendChild(sep);
+    head.appendChild(countEl);
+    el.appendChild(head);
+
+    const rows = document.createElement('div');
+    rows.className = 'lotto-rows';
+    games.forEach((g, i) => {
+      const row = document.createElement('div');
+      row.className = 'lotto-row';
+      const letter = document.createElement('span');
+      letter.className = 'lotto-letter';
+      letter.textContent = LOTTO_LETTERS[i] || String(i + 1);
+      const balls = document.createElement('span');
+      balls.className = 'lotto-balls';
+      for (const n of g.nums) {
+        const ball = document.createElement('span');
+        ball.className = `ball b${lottoBallBand(n)}`;
+        ball.textContent = pad2(n);
+        balls.appendChild(ball);
+      }
+      row.appendChild(letter);
+      row.appendChild(balls);
+      rows.appendChild(row);
+    });
+    el.appendChild(rows);
+    return el;
+  }
+
   // ---------- 결과 표시 ----------
+  function renderResultLotto(lotto) {
+    if (!els.resultLotto) return;
+    els.resultLotto.textContent = '';
+    if (!lotto) {
+      els.resultLotto.hidden = true;
+      if (els.resultRawText) els.resultRawText.textContent = '';
+      if (els.btnToggleRaw) {
+        els.btnToggleRaw.hidden = true;
+        els.btnToggleRaw.textContent = '원문 보기';
+        els.btnToggleRaw.setAttribute('aria-expanded', 'false');
+      }
+      if (els.resultRaw) els.resultRaw.hidden = true;
+      return;
+    }
+    els.resultLotto.appendChild(buildLottoTicket(lotto, false));
+    els.resultLotto.hidden = false;
+    if (els.resultRawText) els.resultRawText.textContent = lotto.raw;
+    if (els.btnToggleRaw) {
+      els.btnToggleRaw.hidden = false;
+      els.btnToggleRaw.textContent = resultRawOpen ? '원문 숨기기' : '원문 보기';
+      els.btnToggleRaw.setAttribute('aria-expanded', String(resultRawOpen));
+    }
+    if (els.resultRaw) els.resultRaw.hidden = !resultRawOpen;
+  }
+
   function renderResult() {
     if (!lastResult) {
       els.resultCode.textContent = '—';
+      els.resultCode.hidden = false;
+      renderResultLotto(null);
       els.resultFormat.textContent = '형식';
       els.resultTime.textContent = '';
       els.btnCopy.disabled = true;
@@ -268,8 +395,19 @@
       els.btnSavePhoto.disabled = true;
       return;
     }
-    els.resultCode.textContent = lastResult.code;
-    els.resultFormat.textContent = formatLabel(lastResult.format);
+    // 로또 6/45 QR은 원문 URL 대신 용지 모양 번호를 보여 주고, 원문은 '원문 보기' 버튼으로만 펼친다.
+    // 복사·공유에는 기존과 같이 lastResult.code(원문 QR URL)를 그대로 쓴다.
+    const lotto = parseLottoQr(lastResult.code);
+    const isLotto = !!lotto.ok;
+    renderResultLotto(isLotto ? lotto : null);
+    if (isLotto) {
+      els.resultCode.textContent = '';
+      els.resultCode.hidden = true;
+    } else {
+      els.resultCode.textContent = lastResult.code;
+      els.resultCode.hidden = false;
+    }
+    els.resultFormat.textContent = isLotto ? '로또 6/45' : formatLabel(lastResult.format);
     els.resultTime.textContent = fmtDateTime(lastResult.ts);
     els.btnCopy.disabled = false;
     setResultThumb(lastCapture ? lastCapture.url : null);
@@ -500,6 +638,7 @@
   // ---------- 인식 성공 처리 ----------
   function onScanSuccess(code, format, ts, captureSource) {
     lastResult = { code, format, ts };
+    resultRawOpen = false; // 새 인식 결과는 항상 원문이 접힌 상태로 표시
     captureSeq++;
     const token = captureSeq;
     clearCapture();
@@ -563,6 +702,25 @@
     els.historyEmpty.hidden = history.length > 0;
     updateBulkButtons();
 
+    // 상단 요약: 총 N건 (로또 M장 · K게임)
+    let lottoTickets = 0;
+    let lottoGames = 0;
+    for (const item of history) {
+      const lotto = parseLottoQr(item.code);
+      if (lotto.ok) {
+        lottoTickets++;
+        lottoGames += lotto.games.length;
+      }
+    }
+    if (els.historySummary) {
+      els.historySummary.textContent = history.length
+        ? (lottoTickets
+          ? `총 ${history.length}건 (로또 ${lottoTickets}장 · ${lottoGames}게임)`
+          : `총 ${history.length}건`)
+        : '';
+      els.historySummary.hidden = history.length === 0;
+    }
+
     const frag = document.createDocumentFragment();
     for (const item of history) {
       frag.appendChild(buildHistoryItem(item));
@@ -575,16 +733,26 @@
     li.className = 'history-item';
     li.dataset.id = item.id;
 
+    // 로또 6/45 QR이면 원문 URL 대신 로또 용지 모양으로 보여 주고, 원문은 '원문 보기' 버튼으로만 펼친다.
+    // 복사·전체 복사·목록 공유·CSV는 기존과 같이 item.code(원문 QR URL)를 그대로 쓴다.
+    const lotto = parseLottoQr(item.code);
+    const isLotto = !!lotto.ok;
+
     const top = document.createElement('div');
     top.className = 'hi-top';
 
-    const codeEl = document.createElement('div');
-    codeEl.className = 'hi-code';
-    codeEl.textContent = item.code;
+    let codeEl;
+    if (isLotto) {
+      codeEl = buildLottoTicket(lotto, true);
+    } else {
+      codeEl = document.createElement('div');
+      codeEl.className = 'hi-code';
+      codeEl.textContent = item.code;
+    }
 
     const tag = document.createElement('span');
     tag.className = 'format-tag';
-    tag.textContent = formatLabel(item.format);
+    tag.textContent = isLotto ? '로또 6/45' : formatLabel(item.format);
 
     top.appendChild(codeEl);
     top.appendChild(tag);
@@ -599,7 +767,7 @@
     memo.maxLength = 200;
     memo.placeholder = '메모 입력 (예: 품목명·수량)';
     memo.value = item.memo || '';
-    memo.setAttribute('aria-label', `${item.code} 메모`);
+    memo.setAttribute('aria-label', isLotto ? `로또 ${lotto.draw}회 메모` : `${item.code} 메모`);
 
     const actions = document.createElement('div');
     actions.className = 'hi-actions';
@@ -625,6 +793,36 @@
 
     li.appendChild(top);
     li.appendChild(timeEl);
+
+    if (isLotto) {
+      const rawId = `raw-${item.id}`;
+      const rawBtn = document.createElement('button');
+      rawBtn.type = 'button';
+      rawBtn.className = 'btn tiny raw-toggle';
+      rawBtn.textContent = '원문 보기';
+      rawBtn.setAttribute('aria-expanded', 'false');
+      rawBtn.setAttribute('aria-controls', rawId);
+
+      const rawBox = document.createElement('div');
+      rawBox.className = 'raw-box';
+      rawBox.id = rawId;
+      rawBox.hidden = true;
+      const rawText = document.createElement('div');
+      rawText.className = 'raw-text';
+      rawText.textContent = item.code;
+      rawBox.appendChild(rawText);
+
+      rawBtn.addEventListener('click', () => {
+        const open = rawBox.hidden;
+        rawBox.hidden = !open;
+        rawBtn.textContent = open ? '원문 숨기기' : '원문 보기';
+        rawBtn.setAttribute('aria-expanded', String(open));
+      });
+
+      li.appendChild(rawBtn);
+      li.appendChild(rawBox);
+    }
+
     li.appendChild(memo);
     li.appendChild(actions);
 
@@ -1314,6 +1512,13 @@
 
     els.btnCopy.addEventListener('click', () => {
       if (lastResult) copyText(lastResult.code);
+    });
+    if (els.btnToggleRaw) els.btnToggleRaw.addEventListener('click', () => {
+      if (!lastResult) return;
+      const lotto = parseLottoQr(lastResult.code);
+      if (!lotto.ok) return;
+      resultRawOpen = !resultRawOpen;
+      renderResultLotto(lotto);
     });
     els.btnSavePhoto.addEventListener('click', saveCapturePhoto);
 
