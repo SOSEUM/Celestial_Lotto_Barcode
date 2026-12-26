@@ -1,5 +1,8 @@
-/* 바코드 스캐너 PWA — 스타일 (라이트/다크 모드, 모바일 세로 화면 우선) */
-:root {
+/* 바코드 스캐너 PWA — 스타일 (라이트/다크 모드, 모바일 세로 화면 우선)
+ * 화면 모드: 기본(data-theme 없음 = '시스템')은 prefers-color-scheme을 따르고,
+ * html[data-theme="light"|"dark"]가 붙으면 시스템 설정과 상관없이 그 모드를 쓴다. */
+:root,
+html[data-theme="light"] {
   --bg: #f4f6fb;
   --surface: #ffffff;
   --surface-2: #edf1f7;
@@ -14,13 +17,17 @@
   --danger: #c62828;
   --danger-soft: rgba(198, 40, 40, 0.12);
   --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.07);
+  --toast-bg: #111827;
+  --toast-ink: #ffffff;
+  --danger-solid-ink: #ffffff;
+  --ball-shadow: inset 0 -2px 0 rgba(15, 23, 42, 0.2), 0 1px 2px rgba(15, 23, 42, 0.28);
   --radius: 16px;
   --tap: 48px;
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  html:not([data-theme="light"]) {
     --bg: #0d1117;
     --surface: #161b22;
     --surface-2: #212936;
@@ -35,7 +42,34 @@
     --danger: #ff7b7b;
     --danger-soft: rgba(255, 123, 123, 0.16);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.35);
+    --toast-bg: #e6edf3;
+    --toast-ink: #0d1117;
+    --danger-solid-ink: #1a0b0b;
+    --ball-shadow: inset 0 -2px 0 rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.18);
+    color-scheme: dark;
   }
+}
+
+html[data-theme="dark"] {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface-2: #212936;
+  --text: #e6edf3;
+  --muted: #9aa4b2;
+  --border: #2d3743;
+  --primary: #3b82f6;
+  --primary-ink: #ffffff;
+  --accent: #3fb950;
+  --accent-soft: rgba(63, 185, 80, 0.18);
+  --primary-soft: rgba(59, 130, 246, 0.2);
+  --danger: #ff7b7b;
+  --danger-soft: rgba(255, 123, 123, 0.16);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.35);
+  --toast-bg: #e6edf3;
+  --toast-ink: #0d1117;
+  --danger-solid-ink: #1a0b0b;
+  --ball-shadow: inset 0 -2px 0 rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.18);
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -120,6 +154,44 @@ body {
   color: var(--danger);
 }
 
+/* 화면 모드 선택(시스템 / 라이트 / 다크): 헤더 아래 한 줄 3단 버튼, 터치 영역 44px */
+.theme-switch {
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.theme-btn {
+  min-height: 44px;
+  min-width: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.theme-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+.theme-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+}
+
 /* ---------- 카드 ---------- */
 .card {
   background: var(--surface);
@@ -183,11 +255,7 @@ body {
 .btn.danger-solid {
   background: var(--danger);
   border-color: var(--danger);
-  color: #ffffff;
-}
-
-@media (prefers-color-scheme: dark) {
-  .btn.danger-solid { color: #1a0b0b; }
+  color: var(--danger-solid-ink);
 }
 
 .btn.big { min-height: 52px; font-size: 16px; flex: 1 1 0; min-width: 0; }
@@ -567,7 +635,7 @@ body {
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   color: #0f172a;
-  box-shadow: inset 0 -2px 0 rgba(15, 23, 42, 0.2), 0 1px 2px rgba(15, 23, 42, 0.28);
+  box-shadow: var(--ball-shadow);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -577,10 +645,6 @@ body {
 .ball.b3 { background: #ff7272; }
 .ball.b4 { background: #b4bab7; }
 .ball.b5 { background: #b0d840; }
-
-@media (prefers-color-scheme: dark) {
-  .ball { box-shadow: inset 0 -2px 0 rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.18); }
-}
 
 /* ---------- 원문 보기 토글·원문 상자 ---------- */
 .raw-toggle {
@@ -770,8 +834,8 @@ body {
   max-width: min(92vw, 480px);
   padding: 10px 16px;
   border-radius: 999px;
-  background: #111827;
-  color: #ffffff;
+  background: var(--toast-bg);
+  color: var(--toast-ink);
   font-size: 14px;
   font-weight: 600;
   text-align: center;
@@ -780,10 +844,6 @@ body {
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease;
   z-index: 50;
-}
-
-@media (prefers-color-scheme: dark) {
-  .toast { background: #e6edf3; color: #0d1117; }
 }
 
 .toast.show {

@@ -7,6 +7,9 @@
 
   const HISTORY_KEY = 'barcodeScanner.history.v1';
   const SETTINGS_KEY = 'barcodeScanner.settings.v1';
+  const THEME_KEY = 'barcodeScanner.theme.v1';
+  const THEME_VALUES = ['system', 'light', 'dark'];
+  const THEME_COLORS = { light: '#f4f6fb', dark: '#0d1117' };
   const COOLDOWN_MS = 2000;          // 같은 번호 연속 중복 방지 쿨다운
   const EMPTY_FRAME_RESET_MS = 700;  // 이 시간 이상 프레임에서 사라져야 같은 번호를 다시 인식
   const MAX_HISTORY = 500;
@@ -85,6 +88,7 @@
   // ---------- 상태 ----------
   let history = loadHistory();
   let settings = loadSettings(); // { continuous: true, beep: true, autoCopy: true }
+  let theme = loadTheme();       // 'system' | 'light' | 'dark' (화면 모드, localStorage에 저장)
 
   let engineMode = 'none';      // 'native' | 'zxing' | 'none'
   let nativeDetector = null;
@@ -223,6 +227,68 @@
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     } catch (e) { /* 저장 실패는 무시 */ }
+  }
+
+  // ---------- 화면 모드(테마) ----------
+  function loadTheme() {
+    try {
+      const v = localStorage.getItem(THEME_KEY);
+      if (THEME_VALUES.includes(v)) return v;
+    } catch (e) { /* 무시 */ }
+    return 'system';
+  }
+
+  function saveTheme() {
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch (e) { /* 저장 실패는 무시 */ }
+  }
+
+  function systemPrefersDark() {
+    try {
+      return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function effectiveTheme() {
+    if (theme === 'light' || theme === 'dark') return theme;
+    return systemPrefersDark() ? 'dark' : 'light';
+  }
+
+  // html[data-theme] 속성은 '라이트'·'다크'를 고를 때만 붙고, '시스템'이면 떼어
+  // CSS의 @media (prefers-color-scheme: dark)를 그대로 따른다.
+  function applyTheme() {
+    const root = document.documentElement;
+    if (theme === 'system') root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', theme);
+    const meta = document.getElementById('themeColor');
+    if (meta) meta.setAttribute('content', THEME_COLORS[effectiveTheme()]);
+    document.querySelectorAll('.theme-btn').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.themeChoice === theme));
+    });
+  }
+
+  function setTheme(next) {
+    if (!THEME_VALUES.includes(next)) return;
+    theme = next;
+    saveTheme();
+    applyTheme();
+  }
+
+  function bindTheme() {
+    document.querySelectorAll('.theme-btn').forEach((b) => {
+      b.addEventListener('click', () => setTheme(b.dataset.themeChoice));
+    });
+    // '시스템' 모드일 때 운영체제 화면 모드가 바뀌면 theme-color 메타도 같이 바꿔 준다.
+    try {
+      const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+      if (!mq) return;
+      const onChange = () => { if (theme === 'system') applyTheme(); };
+      if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onChange);
+      else if (typeof mq.addListener === 'function') mq.addListener(onChange);
+    } catch (e) { /* 무시 */ }
   }
 
   // ---------- 소리·진동 피드백 ----------
@@ -1566,6 +1632,8 @@
 
   async function init() {
     bindEvents();
+    bindTheme();
+    applyTheme();
     setupReturnButton();
     renderResult();
     renderHistory();
