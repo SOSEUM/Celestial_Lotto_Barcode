@@ -1,5 +1,5 @@
 /* 바코드 스캐너 PWA — 서비스 워커 (앱 셸 오프라인 캐시) */
-const CACHE_NAME = 'barcode-scanner-v3';
+const CACHE_NAME = 'barcode-scanner-v4';
 const APP_SHELL = [
   './',
   './index.html',

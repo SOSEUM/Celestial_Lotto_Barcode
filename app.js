@@ -64,6 +64,9 @@
     btnResume: $('btnResume'),
     btnReturn: $('btnReturn'),
     historyCount: $('historyCount'),
+    btnCopyAll: $('btnCopyAll'),
+    btnShareAll: $('btnShareAll'),
+    btnReturnBulk: $('btnReturnBulk'),
     btnExport: $('btnExport'),
     btnClear: $('btnClear'),
     clearConfirm: $('clearConfirm'),
@@ -104,6 +107,7 @@
   let flashTimer = null;
   let memoPersistTimer = null;
   let deferredInstallPrompt = null;
+  let returnHref = null;          // ?return=pickle://... 검증을 통과한 복귀 주소
 
   const zxCanvas = document.createElement('canvas');
   const zxCtx = zxCanvas.getContext('2d', { willReadFrequently: true });
@@ -457,6 +461,12 @@
 
   // ---------- 호출한 앱으로 돌아가기 (?return=pickle://...) ----------
   function setupReturnButton() {
+    returnHref = null;
+    const bulk = els.btnReturnBulk;
+    if (bulk) {
+      bulk.hidden = true;
+      bulk.removeAttribute('href');
+    }
     const btn = els.btnReturn;
     if (!btn) return;
     let raw = null;
@@ -474,8 +484,17 @@
       btn.removeAttribute('href');
       return;
     }
+    returnHref = raw;
     btn.setAttribute('href', raw);
     btn.hidden = false;
+  }
+
+  // 전체 복사 성공 후 기록 영역에서도 호출한 앱으로 바로 돌아갈 수 있게 복귀 링크를 노출
+  function revealBulkReturn() {
+    const bulk = els.btnReturnBulk;
+    if (!bulk || !returnHref) return;
+    bulk.setAttribute('href', returnHref);
+    bulk.hidden = false;
   }
 
   // ---------- 인식 성공 처리 ----------
@@ -527,11 +546,22 @@
     renderHistory();
   }
 
+  function updateBulkButtons() {
+    const empty = history.length === 0;
+    if (els.btnCopyAll) els.btnCopyAll.disabled = empty;
+    if (els.btnShareAll) els.btnShareAll.disabled = empty;
+    if (empty && els.btnReturnBulk) {
+      els.btnReturnBulk.hidden = true;
+      els.btnReturnBulk.removeAttribute('href');
+    }
+  }
+
   function renderHistory() {
     const list = els.historyList;
     list.textContent = '';
     els.historyCount.textContent = String(history.length);
     els.historyEmpty.hidden = history.length > 0;
+    updateBulkButtons();
 
     const frag = document.createDocumentFragment();
     for (const item of history) {
@@ -697,6 +727,70 @@
       showToast('번호를 복사했습니다');
     } catch (e) {
       showToast('복사하지 못했습니다. 길게 눌러 직접 복사해 주세요');
+    }
+  }
+
+  // ---------- 기록 일괄 복사·목록 공유 ----------
+  function historyCodesText() {
+    return history.map((h) => h.code).join('\n');
+  }
+
+  async function writeClipboardRobust(text) {
+    if (await writeClipboard(text)) return true;
+    // Clipboard API가 막힌 환경(권한 거부·비보안 컨텍스트 등)은 textarea + execCommand로 폴백
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '0';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = typeof document.execCommand === 'function' && document.execCommand('copy');
+      ta.remove();
+      return !!ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function copyAllHistory() {
+    if (!history.length) {
+      showToast('복사할 기록이 없습니다');
+      return;
+    }
+    const text = historyCodesText();
+    const ok = await writeClipboardRobust(text);
+    if (!ok) {
+      showToast('복사하지 못했습니다. 항목별 복사 버튼을 이용해 주세요');
+      return;
+    }
+    showToast(`${history.length}개 항목을 복사했습니다`);
+    revealBulkReturn();
+  }
+
+  async function shareAllHistory() {
+    if (!history.length) {
+      showToast('공유할 기록이 없습니다');
+      return;
+    }
+    const text = historyCodesText();
+    if (typeof navigator.share !== 'function') {
+      // Web Share API 미지원 환경: 전체 복사로 자동 폴백
+      await copyAllHistory();
+      return;
+    }
+    try {
+      await navigator.share({ title: '스캔 목록', text });
+      showToast('목록을 공유했습니다');
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // 사용자가 공유를 취소함
+      // 공유 호출이 실패하면 전체 복사로 폴백
+      await copyAllHistory();
     }
   }
 
@@ -1222,6 +1316,9 @@
       if (lastResult) copyText(lastResult.code);
     });
     els.btnSavePhoto.addEventListener('click', saveCapturePhoto);
+
+    if (els.btnCopyAll) els.btnCopyAll.addEventListener('click', copyAllHistory);
+    if (els.btnShareAll) els.btnShareAll.addEventListener('click', shareAllHistory);
 
     els.btnExport.addEventListener('click', exportCsv);
 

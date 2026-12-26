@@ -452,6 +452,8 @@ body {
 .result-return[hidden] { display: none; }
 
 /* ---------- 기록 ---------- */
+.bulk-return.result-return { margin-top: 0; margin-bottom: 10px; }
+
 .history-head {
   display: flex;
   align-items: center;
