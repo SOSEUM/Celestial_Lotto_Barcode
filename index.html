@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>바코드 스캐너</title>
-  <meta name="description" content="안드로이드 크롬에서 카메라로 바코드·QR을 바로 스캔하고 기록을 관리하는 웹앱(PWA)">
+  <meta name="description" content="안드로이드 크롬·아이폰 사파리에서 카메라로 바코드·QR을 바로 스캔하고 기록을 관리하는 웹앱(PWA)">
   <meta name="theme-color" content="#f4f6fb" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
@@ -34,7 +34,7 @@
       <!-- 카메라 스캔 -->
       <section class="card scanner-card" aria-labelledby="scanTitle">
         <div class="viewport" id="viewport">
-          <video id="video" playsinline muted autoplay aria-label="카메라 화면"></video>
+          <video id="video" playsinline webkit-playsinline muted autoplay aria-label="카메라 화면"></video>
           <div class="guide" id="guide" aria-hidden="true">
             <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
             <span class="laser"></span>
@@ -84,8 +84,10 @@
           <span class="format-tag" id="resultFormat">형식</span>
           <span class="result-note" id="resultNote"></span>
         </div>
+        <img id="resultThumb" class="result-thumb" alt="인식 순간 미리보기" decoding="async" hidden>
         <div class="result-actions">
           <button id="btnCopy" class="btn primary" type="button" disabled>번호 복사</button>
+          <button id="btnSavePhoto" class="btn" type="button" disabled>사진 저장</button>
           <button id="btnResume" class="btn" type="button" hidden>다시 스캔</button>
         </div>
       </section>

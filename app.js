@@ -55,7 +55,9 @@
     resultFormat: $('resultFormat'),
     resultTime: $('resultTime'),
     resultNote: $('resultNote'),
+    resultThumb: $('resultThumb'),
     btnCopy: $('btnCopy'),
+    btnSavePhoto: $('btnSavePhoto'),
     btnResume: $('btnResume'),
     historyCount: $('historyCount'),
     btnExport: $('btnExport'),
@@ -89,6 +91,8 @@
   let lastFrameDetectedAt = 0;
   let lastAccepted = { code: null, ts: 0 };
   let lastResult = null;         // { code, format, ts }
+  let lastCapture = null;        // { blob, url, ts } — 인식 순간 이미지, 메모리에 마지막 1장만 유지
+  let captureSeq = 0;
 
   let audioCtx = null;
   let toastTimer = null;
@@ -251,12 +255,165 @@
       els.resultFormat.textContent = '형식';
       els.resultTime.textContent = '';
       els.btnCopy.disabled = true;
+      setResultThumb(null);
+      els.btnSavePhoto.disabled = true;
       return;
     }
     els.resultCode.textContent = lastResult.code;
     els.resultFormat.textContent = formatLabel(lastResult.format);
     els.resultTime.textContent = fmtDateTime(lastResult.ts);
     els.btnCopy.disabled = false;
+    setResultThumb(lastCapture ? lastCapture.url : null);
+    els.btnSavePhoto.disabled = !lastCapture;
+  }
+
+  function setResultThumb(url) {
+    if (!els.resultThumb) return;
+    if (url) {
+      if (els.resultThumb.getAttribute('src') !== url) els.resultThumb.src = url;
+      els.resultThumb.hidden = false;
+    } else {
+      els.resultThumb.hidden = true;
+      els.resultThumb.removeAttribute('src');
+    }
+  }
+
+  // ---------- 인식 순간 이미지 캡처 ----------
+  // 메모리에 마지막 1장만 보관하며 localStorage·서버로 저장/전송하지 않는다.
+  const CAPTURE_MAX_WIDTH = 1280;
+  const CAPTURE_QUALITY = 0.85;
+
+  function clearCapture() {
+    if (lastCapture && lastCapture.url && lastCapture.url.indexOf('blob:') === 0) {
+      try { URL.revokeObjectURL(lastCapture.url); } catch (e) { /* 무시 */ }
+    }
+    lastCapture = null;
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const parts = String(dataUrl || '').split(',');
+    if (parts.length < 2) return null;
+    const m = /data:([^;]+)/.exec(parts[0]);
+    const mime = m ? m[1] : 'image/jpeg';
+    const bin = atob(parts[1]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: mime });
+  }
+
+  function makeCaptureCanvas(src) {
+    const { w: sw, h: sh } = srcSize(src);
+    if (!sw || !sh) return null;
+    const scale = Math.min(1, CAPTURE_MAX_WIDTH / sw);
+    const w = Math.max(1, Math.round(sw * scale));
+    const h = Math.max(1, Math.round(sh * scale));
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    try {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(src, 0, 0, w, h);
+    } catch (e) {
+      return null;
+    }
+    return c;
+  }
+
+  function canvasToJpegBlob(canvas) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (b) => {
+        if (settled) return;
+        settled = true;
+        resolve(b || null);
+      };
+      try {
+        if (typeof canvas.toBlob === 'function') {
+          canvas.toBlob((b) => finish(b), 'image/jpeg', CAPTURE_QUALITY);
+          setTimeout(() => finish(null), 4000);
+          return;
+        }
+      } catch (e) { /* 아래 DataURL 폴백 */ }
+      try {
+        finish(dataUrlToBlob(canvas.toDataURL('image/jpeg', CAPTURE_QUALITY)));
+      } catch (e) {
+        finish(null);
+      }
+    });
+  }
+
+  // source: { type: 'video' } (현재 카메라 프레임) 또는 { src: ImageBitmap|HTMLImageElement } (원본 사진)
+  async function captureResultImage(source, token) {
+    let canvas = null;
+    try {
+      if (source && source.type === 'video') {
+        const v = els.video;
+        if (v && v.readyState >= 2 && v.videoWidth > 0) canvas = makeCaptureCanvas(v);
+      } else if (source && source.src) {
+        canvas = makeCaptureCanvas(source.src);
+      }
+    } catch (e) {
+      canvas = null;
+    }
+    if (!canvas) {
+      if (token === captureSeq) renderResult();
+      return;
+    }
+    const blob = await canvasToJpegBlob(canvas);
+    try { canvas.width = 0; canvas.height = 0; } catch (e) { /* 무시 */ }
+    if (!blob || token !== captureSeq) return; // 그 사이 새 인식 결과가 있으면 버림
+    clearCapture();
+    lastCapture = { blob, url: URL.createObjectURL(blob), ts: lastResult ? lastResult.ts : Date.now() };
+    renderResult();
+  }
+
+  function captureFileName(code, ts) {
+    const safe = String(code == null ? '' : code)
+      .replace(/[\\/:*?"<>|\s]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 60);
+    return `barcode-${safe || 'scan'}-${fileStamp(ts)}.jpg`;
+  }
+
+  async function saveCapturePhoto() {
+    if (!lastCapture || !lastCapture.blob || !lastResult) {
+      showToast('저장할 사진이 없습니다');
+      return;
+    }
+    const name = captureFileName(lastResult.code, lastResult.ts);
+    const blob = lastCapture.blob;
+
+    // 모바일(터치 기기): Web Share API로 사진 공유/저장 우선
+    try {
+      let file = null;
+      if (typeof File === 'function') file = new File([blob], name, { type: 'image/jpeg' });
+      const touchDevice = (navigator.maxTouchPoints || 0) > 0;
+      if (file && touchDevice && navigator.share && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: name });
+        showToast('사진을 저장했습니다');
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // 사용자가 공유를 취소함
+      /* 공유 실패 시 다운로드로 폴백 */
+    }
+
+    try {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      showToast('사진을 저장했습니다');
+    } catch (e) {
+      showToast('사진 저장에 실패했습니다');
+    }
   }
 
   function flashResult() {
@@ -275,13 +432,17 @@
   }
 
   // ---------- 인식 성공 처리 ----------
-  function onScanSuccess(code, format, ts) {
+  function onScanSuccess(code, format, ts, captureSource) {
     lastResult = { code, format, ts };
+    captureSeq++;
+    const token = captureSeq;
+    clearCapture();
     renderResult();
     addHistoryEntry(code, format, ts);
     feedbackSuccess();
     flashResult();
     showResultNote('기록에 추가됨');
+    if (captureSource) captureResultImage(captureSource, token);
     if (!settings.continuous && running) {
       stopCamera('인식 완료 — ‘다시 스캔’을 누르면 계속합니다');
       els.btnResume.hidden = false;
@@ -302,7 +463,7 @@
         }
         heldCode = code;
         lastAccepted = { code, ts: now };
-        onScanSuccess(code, r.format, now);
+        onScanSuccess(code, r.format, now, { type: 'video' });
         if (!settings.continuous) break;
       }
     } else if (heldCode && now - lastFrameDetectedAt > EMPTY_FRAME_RESET_MS) {
@@ -560,7 +721,7 @@
       case 'NotAllowedError':
       case 'PermissionDeniedError':
       case 'SecurityError':
-        return '카메라 권한이 거부되었습니다. 주소창 자물쇠(사이트 설정)에서 카메라를 허용한 뒤 다시 시도해 주세요.';
+        return "카메라 권한이 거부되었습니다. 주소창 설정(안드로이드 크롬 자물쇠 / 아이폰 사파리 '가A' 또는 설정 → Safari → 카메라)에서 허용한 뒤 다시 시도해 주세요.";
       case 'NotFoundError':
       case 'DevicesNotFoundError':
         return '이 기기에서 사용할 수 있는 카메라를 찾지 못했습니다.';
@@ -595,7 +756,7 @@
   async function startCamera() {
     if (running) return;
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
-      setViewportMessage('이 브라우저에서는 카메라를 열 수 없습니다. HTTPS 주소에서 크롬으로 열어 주세요.', true);
+      setViewportMessage('이 브라우저에서는 카메라를 열 수 없습니다. HTTPS 주소에서 크롬이나 사파리로 열어 주세요.', true);
       showToast('카메라를 사용할 수 없습니다');
       return;
     }
@@ -613,6 +774,9 @@
       }
       stream = s;
       videoTrack = tracks[0];
+      els.video.setAttribute('playsinline', '');
+      els.video.setAttribute('webkit-playsinline', '');
+      els.video.muted = true;
       els.video.srcObject = s;
       try { await els.video.play(); } catch (e) { /* autoplay muted: 보통 즉시 재생 */ }
 
@@ -922,9 +1086,16 @@
 
     if (results.length) {
       const now = Date.now();
-      for (const r of results) {
+      // 원본 사진을 인식 순간 이미지로 캡처(메모리만 사용, 실패해도 인식 결과는 유지)
+      let bmp = null;
+      try { bmp = await loadBitmap(file); } catch (e) { bmp = null; }
+      results.forEach((r, idx) => {
         lastAccepted = { code: r.text, ts: now };
-        onScanSuccess(r.text, r.format, now);
+        const isLast = idx === results.length - 1;
+        onScanSuccess(r.text, r.format, now, isLast && bmp ? { src: bmp } : null);
+      });
+      if (bmp && typeof bmp.close === 'function') {
+        try { bmp.close(); } catch (e) { /* 무시 */ }
       }
       heldCode = null;
       showToast('이미지에서 바코드를 인식했습니다');
@@ -997,6 +1168,7 @@
     els.btnCopy.addEventListener('click', () => {
       if (lastResult) copyText(lastResult.code);
     });
+    els.btnSavePhoto.addEventListener('click', saveCapturePhoto);
 
     els.btnExport.addEventListener('click', exportCsv);
 
