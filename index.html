@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>바코드 스캐너</title>
+  <meta name="description" content="안드로이드 크롬에서 카메라로 바코드·QR을 바로 스캔하고 기록을 관리하는 웹앱(PWA)">
+  <meta name="theme-color" content="#f4f6fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="바코드 스캐너">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div class="brand">
+        <img class="brand-icon" src="./icon-192.png" alt="" width="32" height="32">
+        <h1>바코드 스캐너</h1>
+      </div>
+      <div class="header-actions">
+        <span id="engineBadge" class="badge" title="인식 엔진">엔진 확인 중…</span>
+        <button id="btnInstall" class="btn small primary" type="button" hidden>홈 화면에 추가</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- 카메라 스캔 -->
+      <section class="card scanner-card" aria-labelledby="scanTitle">
+        <div class="viewport" id="viewport">
+          <video id="video" playsinline muted autoplay aria-label="카메라 화면"></video>
+          <div class="guide" id="guide" aria-hidden="true">
+            <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+            <span class="laser"></span>
+          </div>
+          <div class="viewport-msg" id="viewportMsg">
+            <span class="msg-icon" aria-hidden="true">▣</span>
+            <span id="viewportMsgText">‘카메라 시작’을 누르면 바코드를 자동으로 인식합니다</span>
+          </div>
+        </div>
+
+        <div class="cam-actions">
+          <button id="btnStart" class="btn primary big" type="button">▶ 카메라 시작</button>
+          <button id="btnStop" class="btn big" type="button" hidden>■ 정지</button>
+          <button id="btnTorch" class="btn big" type="button" hidden aria-pressed="false">🔦 손전등</button>
+        </div>
+
+        <div class="alt-actions">
+          <label class="btn file-btn" for="fileCamera">📷 사진 찍기
+            <input id="fileCamera" type="file" accept="image/*" capture="environment" hidden>
+          </label>
+          <label class="btn file-btn" for="fileGallery">🖼 갤러리 선택
+            <input id="fileGallery" type="file" accept="image/*" hidden>
+          </label>
+        </div>
+
+        <div class="quick-toggles">
+          <label class="switch">
+            <input id="chkContinuous" type="checkbox" checked>
+            <span>연속 스캔</span>
+          </label>
+          <label class="switch">
+            <input id="chkBeep" type="checkbox" checked>
+            <span>비프음</span>
+          </label>
+        </div>
+        <p class="hint" id="scanHint">가이드 상자 안에 바코드를 맞추면 자동으로 인식합니다.</p>
+      </section>
+
+      <!-- 마지막 결과 -->
+      <section class="card result-card" id="resultCard" aria-live="polite">
+        <div class="card-title-row">
+          <h2 class="card-title">마지막 인식 결과</h2>
+          <span class="result-time" id="resultTime"></span>
+        </div>
+        <div class="result-code" id="resultCode">—</div>
+        <div class="result-meta">
+          <span class="format-tag" id="resultFormat">형식</span>
+          <span class="result-note" id="resultNote"></span>
+        </div>
+        <div class="result-actions">
+          <button id="btnCopy" class="btn primary" type="button" disabled>번호 복사</button>
+          <button id="btnResume" class="btn" type="button" hidden>다시 스캔</button>
+        </div>
+      </section>
+
+      <!-- 기록 -->
+      <section class="card history-card" aria-labelledby="historyTitle">
+        <div class="history-head">
+          <h2 class="card-title" id="historyTitle">스캔 기록 <span id="historyCount" class="count">0</span></h2>
+          <div class="history-tools">
+            <button id="btnExport" class="btn small" type="button">CSV 내보내기</button>
+            <button id="btnClear" class="btn small danger" type="button">전체 삭제</button>
+          </div>
+        </div>
+
+        <div id="clearConfirm" class="clear-confirm" role="alertdialog" aria-label="전체 삭제 확인" hidden>
+          <span>기록을 모두 삭제할까요?</span>
+          <div class="clear-confirm-actions">
+            <button id="btnClearYes" class="btn small danger-solid" type="button">삭제</button>
+            <button id="btnClearNo" class="btn small" type="button">취소</button>
+          </div>
+        </div>
+
+        <ul id="historyList" class="history-list"></ul>
+        <p id="historyEmpty" class="history-empty">아직 스캔한 기록이 없습니다.</p>
+      </section>
+
+      <p class="privacy-note">카메라 영상은 기기 밖으로 전송되지 않으며, 스캔 기록은 이 브라우저에만 저장됩니다.</p>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./zxing.min.js" defer></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>

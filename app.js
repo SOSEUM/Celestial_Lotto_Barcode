@@ -1,0 +1,1054 @@
+/* 바코드 스캐너 PWA — 앱 로직
+ * - Android Chrome 내장 BarcodeDetector 우선, 미지원 시 저장소에 포함된 ZXing(오프라인 번들)으로 폴백
+ * - 카메라 영상은 기기 밖으로 나가지 않음. 기록·설정은 localStorage에만 저장.
+ */
+(() => {
+  'use strict';
+
+  const HISTORY_KEY = 'barcodeScanner.history.v1';
+  const SETTINGS_KEY = 'barcodeScanner.settings.v1';
+  const COOLDOWN_MS = 2000;          // 같은 번호 연속 중복 방지 쿨다운
+  const EMPTY_FRAME_RESET_MS = 700;  // 이 시간 이상 프레임에서 사라져야 같은 번호를 다시 인식
+  const MAX_HISTORY = 500;
+  const DEFAULT_IDLE_MSG = '‘카메라 시작’을 누르면 바코드를 자동으로 인식합니다';
+
+  const FORMAT_LABELS = {
+    ean_13: 'EAN-13', ean_8: 'EAN-8', upc_a: 'UPC-A', upc_e: 'UPC-E',
+    code_128: 'Code 128', code_39: 'Code 39', code_93: 'Code 93', itf: 'ITF',
+    qr_code: 'QR Code', data_matrix: 'DataMatrix', pdf417: 'PDF417', aztec: 'Aztec', codabar: 'Codabar',
+    unknown: '알 수 없음'
+  };
+
+  const FMT_KEY_MAP = {
+    EAN13: 'ean_13', EAN_13: 'ean_13', EAN8: 'ean_8', EAN_8: 'ean_8',
+    UPCA: 'upc_a', UPC_A: 'upc_a', UPCE: 'upc_e', UPC_E: 'upc_e',
+    CODE128: 'code_128', CODE_128: 'code_128', CODE39: 'code_39', CODE_39: 'code_39',
+    CODE93: 'code_93', CODE_93: 'code_93', ITF: 'itf',
+    QRCODE: 'qr_code', QR_CODE: 'qr_code', DATAMATRIX: 'data_matrix', DATA_MATRIX: 'data_matrix',
+    PDF417: 'pdf417', PDF_417: 'pdf417', AZTEC: 'aztec', CODABAR: 'codabar'
+  };
+
+  const WANTED_NATIVE_FORMATS = [
+    'ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf',
+    'qr_code', 'data_matrix', 'pdf417', 'aztec', 'codabar'
+  ];
+
+  const $ = (id) => document.getElementById(id);
+
+  const els = {
+    engineBadge: $('engineBadge'),
+    btnInstall: $('btnInstall'),
+    viewport: $('viewport'),
+    video: $('video'),
+    viewportMsg: $('viewportMsg'),
+    viewportMsgText: $('viewportMsgText'),
+    btnStart: $('btnStart'),
+    btnStop: $('btnStop'),
+    btnTorch: $('btnTorch'),
+    fileCamera: $('fileCamera'),
+    fileGallery: $('fileGallery'),
+    chkContinuous: $('chkContinuous'),
+    chkBeep: $('chkBeep'),
+    scanHint: $('scanHint'),
+    resultCard: $('resultCard'),
+    resultCode: $('resultCode'),
+    resultFormat: $('resultFormat'),
+    resultTime: $('resultTime'),
+    resultNote: $('resultNote'),
+    btnCopy: $('btnCopy'),
+    btnResume: $('btnResume'),
+    historyCount: $('historyCount'),
+    btnExport: $('btnExport'),
+    btnClear: $('btnClear'),
+    clearConfirm: $('clearConfirm'),
+    btnClearYes: $('btnClearYes'),
+    btnClearNo: $('btnClearNo'),
+    historyList: $('historyList'),
+    historyEmpty: $('historyEmpty'),
+    toast: $('toast')
+  };
+
+  // ---------- 상태 ----------
+  let history = loadHistory();
+  let settings = loadSettings(); // { continuous: true, beep: true }
+
+  let engineMode = 'none';      // 'native' | 'zxing' | 'none'
+  let nativeDetector = null;
+  let zxReader = null;
+  let zxHints = null;
+
+  let running = false;
+  let stream = null;
+  let videoTrack = null;
+  let torchOn = false;
+  let loopTimer = null;
+  let loopGen = 0;
+  let frameBusy = false;
+
+  let heldCode = null;           // 지금 카메라 화면에 계속 잡혀 있는 번호
+  let lastFrameDetectedAt = 0;
+  let lastAccepted = { code: null, ts: 0 };
+  let lastResult = null;         // { code, format, ts }
+
+  let audioCtx = null;
+  let toastTimer = null;
+  let resultNoteTimer = null;
+  let flashTimer = null;
+  let memoPersistTimer = null;
+  let deferredInstallPrompt = null;
+
+  const zxCanvas = document.createElement('canvas');
+  const zxCtx = zxCanvas.getContext('2d', { willReadFrequently: true });
+
+  // ---------- 유틸 ----------
+  const pad2 = (n) => String(n).padStart(2, '0');
+
+  function fmtDateTime(ts) {
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  }
+
+  function fileStamp(ts) {
+    const d = new Date(ts);
+    return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+  }
+
+  function normFmt(fmt) {
+    if (fmt == null) return 'unknown';
+    const up = String(fmt).toUpperCase().replace(/[\s-]/g, '_');
+    if (FMT_KEY_MAP[up]) return FMT_KEY_MAP[up];
+    const compact = String(fmt).toUpperCase().replace(/[\s_-]/g, '');
+    if (FMT_KEY_MAP[compact]) return FMT_KEY_MAP[compact];
+    return String(fmt).toLowerCase();
+  }
+
+  function formatLabel(fmt) {
+    const key = normFmt(fmt);
+    return FORMAT_LABELS[key] || String(fmt || 'unknown').toUpperCase();
+  }
+
+  function zxFormatName(value) {
+    if (typeof value === 'string') return value;
+    const BF = window.ZXing && ZXing.BarcodeFormat;
+    if (BF && typeof BF[value] === 'string') return BF[value];
+    return String(value);
+  }
+
+  // ZXing은 UPC-A를 EAN-13(앞자리 0)으로 읽는 경우가 많아 12자리 UPC-A로 정규화
+  function normalizeZxResult(text, fmtName) {
+    let code = String(text == null ? '' : text).trim();
+    const up = String(fmtName || '').toUpperCase();
+    if ((up === 'EAN_13' || up === 'EAN13') && /^0\d{12}$/.test(code)) {
+      return { text: code.slice(1), format: 'upc_a' };
+    }
+    return { text: code, format: normFmt(fmtName) };
+  }
+
+  function genId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function showToast(msg, ms = 2200) {
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => els.toast.classList.remove('show'), ms);
+  }
+
+  // ---------- 저장 ----------
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(arr)) return [];
+      return arr
+        .filter((h) => h && typeof h.code === 'string')
+        .map((h) => ({
+          id: typeof h.id === 'string' && h.id ? h.id : genId(),
+          code: h.code,
+          format: typeof h.format === 'string' ? h.format : 'unknown',
+          ts: typeof h.ts === 'number' ? h.ts : Date.now(),
+          memo: typeof h.memo === 'string' ? h.memo : ''
+        }));
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveHistory() {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+      return true;
+    } catch (e) {
+      showToast('저장 공간이 부족해 기록을 저장하지 못했습니다');
+      return false;
+    }
+  }
+
+  function loadSettings() {
+    const defaults = { continuous: true, beep: true };
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return defaults;
+      const s = JSON.parse(raw);
+      return {
+        continuous: s && typeof s.continuous === 'boolean' ? s.continuous : true,
+        beep: s && typeof s.beep === 'boolean' ? s.beep : true
+      };
+    } catch (e) {
+      return defaults;
+    }
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch (e) { /* 저장 실패는 무시 */ }
+  }
+
+  // ---------- 소리·진동 피드백 ----------
+  function ensureAudio() {
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) { /* 무시 */ }
+  }
+
+  function beep() {
+    if (!settings.beep) return;
+    try {
+      ensureAudio();
+      if (!audioCtx) return;
+      const t0 = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1850, t0);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.22, t0 + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.16);
+    } catch (e) { /* 무시 */ }
+  }
+
+  function feedbackSuccess() {
+    beep();
+    try {
+      if (typeof navigator.vibrate === 'function') navigator.vibrate(80);
+    } catch (e) { /* 무시 */ }
+  }
+
+  // ---------- 결과 표시 ----------
+  function renderResult() {
+    if (!lastResult) {
+      els.resultCode.textContent = '—';
+      els.resultFormat.textContent = '형식';
+      els.resultTime.textContent = '';
+      els.btnCopy.disabled = true;
+      return;
+    }
+    els.resultCode.textContent = lastResult.code;
+    els.resultFormat.textContent = formatLabel(lastResult.format);
+    els.resultTime.textContent = fmtDateTime(lastResult.ts);
+    els.btnCopy.disabled = false;
+  }
+
+  function flashResult() {
+    els.resultCard.classList.remove('flash');
+    // 애니메이션 재시작
+    void els.resultCard.offsetWidth;
+    els.resultCard.classList.add('flash');
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => els.resultCard.classList.remove('flash'), 1000);
+  }
+
+  function showResultNote(text) {
+    els.resultNote.textContent = text;
+    clearTimeout(resultNoteTimer);
+    resultNoteTimer = setTimeout(() => { els.resultNote.textContent = ''; }, 2600);
+  }
+
+  // ---------- 인식 성공 처리 ----------
+  function onScanSuccess(code, format, ts) {
+    lastResult = { code, format, ts };
+    renderResult();
+    addHistoryEntry(code, format, ts);
+    feedbackSuccess();
+    flashResult();
+    showResultNote('기록에 추가됨');
+    if (!settings.continuous && running) {
+      stopCamera('인식 완료 — ‘다시 스캔’을 누르면 계속합니다');
+      els.btnResume.hidden = false;
+    }
+  }
+
+  function processFrameResults(results) {
+    const now = Date.now();
+    if (results && results.length) {
+      lastFrameDetectedAt = now;
+      for (const r of results) {
+        const code = String(r && r.text != null ? r.text : '').trim();
+        if (!code) continue;
+        if (heldCode === code) continue; // 같은 번호가 화면에 계속 잡혀 있으면 중복 처리하지 않음
+        if (lastAccepted.code === code && now - lastAccepted.ts < COOLDOWN_MS) {
+          heldCode = code; // 쿨다운 중복 → 조용히 무시하고 화면에 잡힌 상태로 기록
+          continue;
+        }
+        heldCode = code;
+        lastAccepted = { code, ts: now };
+        onScanSuccess(code, r.format, now);
+        if (!settings.continuous) break;
+      }
+    } else if (heldCode && now - lastFrameDetectedAt > EMPTY_FRAME_RESET_MS) {
+      heldCode = null; // 화면에서 사라진 뒤 다시 비추면 새로 인식
+    }
+  }
+
+  // ---------- 기록 관리 ----------
+  function addHistoryEntry(code, format, ts) {
+    history.unshift({ id: genId(), code, format: format || 'unknown', ts, memo: '' });
+    if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
+    saveHistory();
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const list = els.historyList;
+    list.textContent = '';
+    els.historyCount.textContent = String(history.length);
+    els.historyEmpty.hidden = history.length > 0;
+
+    const frag = document.createDocumentFragment();
+    for (const item of history) {
+      frag.appendChild(buildHistoryItem(item));
+    }
+    list.appendChild(frag);
+  }
+
+  function buildHistoryItem(item) {
+    const li = document.createElement('li');
+    li.className = 'history-item';
+    li.dataset.id = item.id;
+
+    const top = document.createElement('div');
+    top.className = 'hi-top';
+
+    const codeEl = document.createElement('div');
+    codeEl.className = 'hi-code';
+    codeEl.textContent = item.code;
+
+    const tag = document.createElement('span');
+    tag.className = 'format-tag';
+    tag.textContent = formatLabel(item.format);
+
+    top.appendChild(codeEl);
+    top.appendChild(tag);
+
+    const timeEl = document.createElement('div');
+    timeEl.className = 'hi-time';
+    timeEl.textContent = fmtDateTime(item.ts);
+
+    const memo = document.createElement('input');
+    memo.className = 'hi-memo';
+    memo.type = 'text';
+    memo.maxLength = 200;
+    memo.placeholder = '메모 입력 (예: 품목명·수량)';
+    memo.value = item.memo || '';
+    memo.setAttribute('aria-label', `${item.code} 메모`);
+
+    const actions = document.createElement('div');
+    actions.className = 'hi-actions';
+
+    const btnCopy = document.createElement('button');
+    btnCopy.type = 'button';
+    btnCopy.className = 'btn tiny';
+    btnCopy.textContent = '복사';
+
+    const btnSave = document.createElement('button');
+    btnSave.type = 'button';
+    btnSave.className = 'btn tiny';
+    btnSave.textContent = '메모 저장';
+
+    const btnDel = document.createElement('button');
+    btnDel.type = 'button';
+    btnDel.className = 'btn tiny danger';
+    btnDel.textContent = '삭제';
+
+    actions.appendChild(btnCopy);
+    actions.appendChild(btnSave);
+    actions.appendChild(btnDel);
+
+    li.appendChild(top);
+    li.appendChild(timeEl);
+    li.appendChild(memo);
+    li.appendChild(actions);
+
+    const findItem = () => history.find((h) => h.id === item.id);
+
+    btnCopy.addEventListener('click', () => copyText(item.code));
+
+    memo.addEventListener('input', () => {
+      const it = findItem();
+      if (!it) return;
+      it.memo = memo.value;
+      btnSave.classList.add('dirty');
+      clearTimeout(memoPersistTimer);
+      memoPersistTimer = setTimeout(() => {
+        saveHistory();
+        btnSave.classList.remove('dirty');
+      }, 700);
+    });
+
+    memo.addEventListener('blur', () => {
+      const it = findItem();
+      if (!it) return;
+      if (it.memo !== memo.value) it.memo = memo.value;
+      clearTimeout(memoPersistTimer);
+      saveHistory();
+      btnSave.classList.remove('dirty');
+    });
+
+    btnSave.addEventListener('click', () => {
+      const it = findItem();
+      if (!it) return;
+      it.memo = memo.value;
+      clearTimeout(memoPersistTimer);
+      saveHistory();
+      btnSave.classList.remove('dirty');
+      showToast('메모를 저장했습니다');
+    });
+
+    btnDel.addEventListener('click', () => {
+      history = history.filter((h) => h.id !== item.id);
+      saveHistory();
+      renderHistory();
+      showToast('기록을 삭제했습니다');
+    });
+
+    return li;
+  }
+
+  function exportCsv() {
+    if (!history.length) {
+      showToast('내보낼 기록이 없습니다');
+      return;
+    }
+    const csvCell = (v) => {
+      const s = String(v == null ? '' : v);
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const header = ['번호', '형식', '인식시각', '메모'];
+    const rows = history.map((h) => [
+      h.code,
+      formatLabel(h.format),
+      fmtDateTime(h.ts),
+      h.memo || ''
+    ]);
+    const csv = '\uFEFF' + [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
+
+    try {
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `barcode-history-${fileStamp(Date.now())}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      showToast(`CSV로 내보냈습니다 (${history.length}건)`);
+    } catch (e) {
+      showToast('CSV 내보내기에 실패했습니다');
+    }
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand('copy');
+        ta.remove();
+        if (!ok) throw new Error('copy failed');
+      }
+      showToast('번호를 복사했습니다');
+    } catch (e) {
+      showToast('복사하지 못했습니다. 길게 눌러 직접 복사해 주세요');
+    }
+  }
+
+  // ---------- 인식 엔진 ----------
+  function updateEngineBadge() {
+    const b = els.engineBadge;
+    b.classList.remove('warn');
+    if (engineMode === 'native') {
+      b.textContent = '내장 스캐너';
+      b.title = 'Chrome 내장 BarcodeDetector 사용 중';
+    } else if (engineMode === 'zxing') {
+      b.textContent = 'ZXing 엔진';
+      b.title = '저장소에 포함된 ZXing 엔진 사용 중';
+    } else {
+      b.textContent = '엔진 없음';
+      b.classList.add('warn');
+      b.title = '인식 엔진을 불러오지 못했습니다';
+    }
+  }
+
+  async function initEngine() {
+    // 1) Chrome 내장 BarcodeDetector
+    if (typeof window.BarcodeDetector === 'function' && typeof BarcodeDetector.getSupportedFormats === 'function') {
+      try {
+        const supported = await BarcodeDetector.getSupportedFormats();
+        const formats = WANTED_NATIVE_FORMATS.filter((f) => supported.includes(f));
+        if (formats.length >= 4) {
+          nativeDetector = new BarcodeDetector({ formats });
+          engineMode = 'native';
+        }
+      } catch (e) {
+        nativeDetector = null;
+      }
+    }
+
+    // 2) ZXing 폴백 (저장소에 포함된 단일 번들, 오프라인 동작)
+    if (!nativeDetector && window.ZXing && typeof ZXing.MultiFormatReader === 'function') {
+      try {
+        const BF = ZXing.BarcodeFormat;
+        const DT = ZXing.DecodeHintType;
+        zxHints = new Map();
+        zxHints.set(DT.TRY_HARDER, true);
+        zxHints.set(DT.CHARACTER_SET, 'UTF-8');
+        zxHints.set(DT.POSSIBLE_FORMATS, [
+          BF.QR_CODE, BF.DATA_MATRIX, BF.AZTEC, BF.PDF_417,
+          BF.CODE_39, BF.CODE_93, BF.CODE_128, BF.ITF,
+          BF.EAN_13, BF.EAN_8, BF.UPC_A, BF.UPC_E, BF.CODABAR
+        ]);
+        zxReader = new ZXing.MultiFormatReader();
+        zxReader.setHints(zxHints);
+        engineMode = 'zxing';
+      } catch (e) {
+        zxReader = null;
+        engineMode = 'none';
+      }
+    }
+
+    updateEngineBadge();
+  }
+
+  // ---------- 카메라 ----------
+  function setViewportMessage(text, isError) {
+    els.viewportMsgText.textContent = text;
+    els.viewport.classList.toggle('error', !!isError);
+  }
+
+  function describeCameraError(err) {
+    const name = (err && err.name) || '';
+    switch (name) {
+      case 'NotAllowedError':
+      case 'PermissionDeniedError':
+      case 'SecurityError':
+        return '카메라 권한이 거부되었습니다. 주소창 자물쇠(사이트 설정)에서 카메라를 허용한 뒤 다시 시도해 주세요.';
+      case 'NotFoundError':
+      case 'DevicesNotFoundError':
+        return '이 기기에서 사용할 수 있는 카메라를 찾지 못했습니다.';
+      case 'NotReadableError':
+      case 'TrackStartError':
+        return '카메라를 열 수 없습니다. 다른 앱이 카메라를 쓰고 있다면 닫고 다시 시도해 주세요.';
+      case 'OverconstrainedError':
+        return '카메라 설정을 맞출 수 없습니다. 다시 시도해 주세요.';
+      case 'AbortError':
+        return '카메라 시작이 중단되었습니다. 다시 시도해 주세요.';
+      default:
+        return '카메라를 시작하지 못했습니다' + (err && err.message ? ` (${err.message})` : '');
+    }
+  }
+
+  async function requestCameraStream() {
+    const md = navigator.mediaDevices;
+    try {
+      return await md.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+      });
+    } catch (err) {
+      const name = err && err.name;
+      if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError' || name === 'TypeError') {
+        return await md.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' } } });
+      }
+      throw err;
+    }
+  }
+
+  async function startCamera() {
+    if (running) return;
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      setViewportMessage('이 브라우저에서는 카메라를 열 수 없습니다. HTTPS 주소에서 크롬으로 열어 주세요.', true);
+      showToast('카메라를 사용할 수 없습니다');
+      return;
+    }
+
+    ensureAudio();
+    els.btnStart.disabled = true;
+    setViewportMessage('카메라를 여는 중…', false);
+
+    try {
+      const s = await requestCameraStream();
+      const tracks = s.getVideoTracks();
+      if (!tracks.length) {
+        s.getTracks().forEach((t) => t.stop());
+        throw new Error('no video track');
+      }
+      stream = s;
+      videoTrack = tracks[0];
+      els.video.srcObject = s;
+      try { await els.video.play(); } catch (e) { /* autoplay muted: 보통 즉시 재생 */ }
+
+      if (engineMode === 'none') await initEngine();
+
+      running = true;
+      frameBusy = false;
+      heldCode = null;
+      lastFrameDetectedAt = 0;
+      torchOn = false;
+      els.viewport.classList.add('scanning');
+      els.viewport.classList.remove('error');
+      els.btnStart.hidden = true;
+      els.btnStop.hidden = false;
+      els.btnResume.hidden = true;
+
+      // 손전등 지원 여부 확인
+      try {
+        const caps = typeof videoTrack.getCapabilities === 'function' ? videoTrack.getCapabilities() : null;
+        if (caps && caps.torch) {
+          els.btnTorch.hidden = false;
+          els.btnTorch.classList.remove('on');
+          els.btnTorch.setAttribute('aria-pressed', 'false');
+          els.btnTorch.textContent = '🔦 손전등';
+        } else {
+          els.btnTorch.hidden = true;
+        }
+      } catch (e) {
+        els.btnTorch.hidden = true;
+      }
+
+      if (engineMode === 'none') showToast('인식 엔진을 불러오지 못했습니다. 페이지를 새로고침해 주세요', 3200);
+      startLoop();
+    } catch (err) {
+      running = false;
+      if (stream) {
+        try { stream.getTracks().forEach((t) => t.stop()); } catch (e) { /* 무시 */ }
+        stream = null;
+      }
+      videoTrack = null;
+      els.video.srcObject = null;
+      els.viewport.classList.remove('scanning');
+      els.btnStart.hidden = false;
+      els.btnStop.hidden = true;
+      els.btnTorch.hidden = true;
+      const msg = describeCameraError(err);
+      setViewportMessage(msg, true);
+      showToast(msg, 3200);
+    } finally {
+      els.btnStart.disabled = false;
+    }
+  }
+
+  function stopCamera(message) {
+    running = false;
+    loopGen++;
+    if (loopTimer) {
+      clearTimeout(loopTimer);
+      loopTimer = null;
+    }
+    frameBusy = false;
+    heldCode = null;
+    if (stream) {
+      try { stream.getTracks().forEach((t) => t.stop()); } catch (e) { /* 무시 */ }
+      stream = null;
+    }
+    videoTrack = null;
+    torchOn = false;
+    try { els.video.srcObject = null; } catch (e) { /* 무시 */ }
+    els.viewport.classList.remove('scanning');
+    els.btnStart.hidden = false;
+    els.btnStop.hidden = true;
+    els.btnTorch.hidden = true;
+    els.btnTorch.classList.remove('on');
+    els.btnTorch.setAttribute('aria-pressed', 'false');
+    els.btnTorch.textContent = '🔦 손전등';
+    setViewportMessage(typeof message === 'string' ? message : DEFAULT_IDLE_MSG, false);
+  }
+
+  async function toggleTorch() {
+    if (!videoTrack) return;
+    const next = !torchOn;
+    try {
+      await videoTrack.applyConstraints({ advanced: [{ torch: next }] });
+      torchOn = next;
+      els.btnTorch.classList.toggle('on', torchOn);
+      els.btnTorch.setAttribute('aria-pressed', String(torchOn));
+      els.btnTorch.textContent = torchOn ? '🔦 손전등 켬' : '🔦 손전등';
+    } catch (e) {
+      els.btnTorch.hidden = true;
+      showToast('이 기기에서는 손전등을 켤 수 없습니다');
+    }
+  }
+
+  // ---------- 스캔 루프 ----------
+  function scheduleLoop(fn, delay) {
+    const gen = loopGen;
+    loopTimer = setTimeout(() => {
+      if (running && gen === loopGen) fn();
+    }, delay);
+  }
+
+  function startLoop() {
+    loopGen++;
+    if (engineMode === 'native') runNativeLoop();
+    else if (engineMode === 'zxing') runZxingLoop();
+  }
+
+  async function runNativeLoop() {
+    if (!running) return;
+    const gen = loopGen;
+    const v = els.video;
+    if (!frameBusy && v.readyState >= 2 && v.videoWidth > 0) {
+      frameBusy = true;
+      try {
+        const results = await nativeDetector.detect(v);
+        if (running && gen === loopGen) {
+          const mapped = (results || []).map((r) => ({
+            text: String(r.rawValue == null ? '' : r.rawValue),
+            format: normFmt(r.format)
+          }));
+          processFrameResults(mapped);
+        }
+      } catch (e) { /* 프레임 단위 오류는 무시하고 계속 */ }
+      frameBusy = false;
+    }
+    if (running && gen === loopGen) scheduleLoop(runNativeLoop, 120);
+  }
+
+  function runZxingLoop() {
+    if (!running) return;
+    const gen = loopGen;
+    const v = els.video;
+    if (v.readyState >= 2 && v.videoWidth > 0) {
+      const vw = v.videoWidth;
+      const vh = v.videoHeight;
+      const maxSide = 960;
+      const scale = Math.min(1, maxSide / Math.max(vw, vh));
+      const w = Math.max(1, Math.round(vw * scale));
+      const h = Math.max(1, Math.round(vh * scale));
+      if (zxCanvas.width !== w) zxCanvas.width = w;
+      if (zxCanvas.height !== h) zxCanvas.height = h;
+      try {
+        zxCtx.drawImage(v, 0, 0, w, h);
+      } catch (e) { /* 프레임 그리기 실패는 무시 */ }
+
+      let out = null;
+      let results = [];
+      try {
+        const source = new ZXing.HTMLCanvasElementLuminanceSource(zxCanvas);
+        const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(source));
+        out = zxReader.decodeWithState(bitmap);
+      } catch (e) {
+        out = null; // NotFoundException 등 = 이번 프레임에서 못 찾음
+      }
+      if (out) {
+        const mapped = normalizeZxResult(out.getText(), zxFormatName(out.getBarcodeFormat()));
+        if (mapped.text) results = [mapped];
+      }
+      if (running && gen === loopGen) processFrameResults(results);
+    }
+    if (running && gen === loopGen) scheduleLoop(runZxingLoop, 140);
+  }
+
+  // ---------- 사진/갤러리 이미지 인식 ----------
+  function loadBitmap(file) {
+    if (typeof createImageBitmap === 'function') {
+      return createImageBitmap(file).catch(() => loadImageElement(file));
+    }
+    return loadImageElement(file);
+  }
+
+  function loadImageElement(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(img);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('image load failed'));
+      };
+      img.src = url;
+    });
+  }
+
+  function srcSize(src) {
+    return {
+      w: src.naturalWidth || src.videoWidth || src.width || 0,
+      h: src.naturalHeight || src.videoHeight || src.height || 0
+    };
+  }
+
+  function drawRotated(src, maxSide, rot) {
+    const { w: sw, h: sh } = srcSize(src);
+    const scale = Math.min(1, maxSide / Math.max(sw, sh));
+    const w = Math.max(1, Math.round(sw * scale));
+    const h = Math.max(1, Math.round(sh * scale));
+    const swap = rot === 90 || rot === 270;
+    const c = document.createElement('canvas');
+    c.width = swap ? h : w;
+    c.height = swap ? w : h;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    if (rot === 0) {
+      ctx.drawImage(src, 0, 0, w, h);
+    } else if (rot === 90) {
+      ctx.translate(c.width, 0);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(src, 0, 0, w, h);
+    } else if (rot === 270) {
+      ctx.translate(0, c.height);
+      ctx.rotate(-Math.PI / 2);
+      ctx.drawImage(src, 0, 0, w, h);
+    } else {
+      ctx.translate(c.width, c.height);
+      ctx.rotate(Math.PI);
+      ctx.drawImage(src, 0, 0, w, h);
+    }
+    return c;
+  }
+
+  function decodeCanvasZx(canvas) {
+    try {
+      const source = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+      const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(source));
+      return zxReader.decode(bitmap, zxHints);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function decodeImageFile(file) {
+    const found = [];
+
+    // 1) 내장 BarcodeDetector (가능한 경우)
+    if (nativeDetector) {
+      let bmp = null;
+      try {
+        bmp = await loadBitmap(file);
+        const res = await nativeDetector.detect(bmp);
+        if (res && res.length) {
+          for (const r of res) {
+            const text = String(r.rawValue == null ? '' : r.rawValue).trim();
+            if (text) found.push({ text, format: normFmt(r.format) });
+          }
+        }
+      } catch (e) { /* ZXing으로 폴백 */ }
+      if (bmp && typeof bmp.close === 'function') {
+        try { bmp.close(); } catch (e) { /* 무시 */ }
+      }
+      if (found.length) return found;
+    }
+
+    // 2) ZXing (저장소 내 포함 번들)
+    if (zxReader) {
+      let bmp = null;
+      try {
+        bmp = await loadBitmap(file);
+        // 해상도·회전을 바꿔가며 시도 (사진 회전·원거리 촬영 대응)
+        const attempts = [
+          [1600, 0],
+          [1000, 0],
+          [1600, 90],
+          [1600, 270],
+          [2400, 0]
+        ];
+        for (const [maxSide, rot] of attempts) {
+          const canvas = drawRotated(bmp, maxSide, rot);
+          const out = decodeCanvasZx(canvas);
+          if (out) {
+            const mapped = normalizeZxResult(out.getText(), zxFormatName(out.getBarcodeFormat()));
+            if (mapped.text) {
+              found.push(mapped);
+              break;
+            }
+          }
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      } catch (e) { /* 무시 */ }
+      if (bmp && typeof bmp.close === 'function') {
+        try { bmp.close(); } catch (e) { /* 무시 */ }
+      }
+    }
+
+    return found;
+  }
+
+  async function handleFileInput(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    try { input.value = ''; } catch (e) { /* 무시 */ }
+
+    ensureAudio();
+    showToast('이미지에서 바코드를 찾는 중…', 15000);
+    await new Promise((r) => setTimeout(r, 40));
+
+    let results = [];
+    try {
+      results = await decodeImageFile(file);
+    } catch (e) {
+      results = [];
+    }
+
+    if (results.length) {
+      const now = Date.now();
+      for (const r of results) {
+        lastAccepted = { code: r.text, ts: now };
+        onScanSuccess(r.text, r.format, now);
+      }
+      heldCode = null;
+      showToast('이미지에서 바코드를 인식했습니다');
+    } else {
+      showToast('이미지에서 바코드를 찾지 못했습니다', 2800);
+    }
+  }
+
+  // ---------- 설치(PWA) ----------
+  function bindInstall() {
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      els.btnInstall.hidden = false;
+    });
+    els.btnInstall.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) {
+        els.btnInstall.hidden = true;
+        return;
+      }
+      try {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+      } catch (e) { /* 무시 */ }
+      deferredInstallPrompt = null;
+      els.btnInstall.hidden = true;
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      els.btnInstall.hidden = true;
+      showToast('홈 화면에 추가했습니다');
+    });
+  }
+
+  // ---------- 이벤트 연결 ----------
+  function bindEvents() {
+    els.btnStart.addEventListener('click', () => {
+      ensureAudio();
+      startCamera();
+    });
+    els.btnResume.addEventListener('click', () => {
+      els.btnResume.hidden = true;
+      startCamera();
+    });
+    els.btnStop.addEventListener('click', () => {
+      els.btnResume.hidden = true;
+      stopCamera();
+    });
+    els.btnTorch.addEventListener('click', toggleTorch);
+
+    els.fileCamera.addEventListener('change', () => handleFileInput(els.fileCamera));
+    els.fileGallery.addEventListener('change', () => handleFileInput(els.fileGallery));
+
+    els.chkContinuous.checked = settings.continuous;
+    els.chkBeep.checked = settings.beep;
+    els.chkContinuous.addEventListener('change', () => {
+      settings.continuous = !!els.chkContinuous.checked;
+      saveSettings();
+      if (settings.continuous) els.btnResume.hidden = true;
+    });
+    els.chkBeep.addEventListener('change', () => {
+      settings.beep = !!els.chkBeep.checked;
+      saveSettings();
+      if (settings.beep) {
+        ensureAudio();
+        beep();
+      }
+    });
+
+    els.btnCopy.addEventListener('click', () => {
+      if (lastResult) copyText(lastResult.code);
+    });
+
+    els.btnExport.addEventListener('click', exportCsv);
+
+    els.btnClear.addEventListener('click', () => {
+      if (!history.length) {
+        showToast('삭제할 기록이 없습니다');
+        return;
+      }
+      els.clearConfirm.hidden = false;
+      els.btnClearYes.focus();
+    });
+    els.btnClearNo.addEventListener('click', () => {
+      els.clearConfirm.hidden = true;
+    });
+    els.btnClearYes.addEventListener('click', () => {
+      history = [];
+      saveHistory();
+      renderHistory();
+      els.clearConfirm.hidden = true;
+      showToast('기록을 모두 삭제했습니다');
+    });
+
+    // 첫 터치에서 오디오 컨텍스트 잠금 해제 (모바일 크롬 비프음 대비)
+    document.addEventListener('pointerdown', ensureAudio, { once: true, passive: true });
+
+    // 탭을 닫거나 백그라운드로 갈 때 카메라 해제
+    window.addEventListener('pagehide', () => {
+      if (running) stopCamera();
+    });
+  }
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {
+        /* 오프라인 캐시는 없어도 앱은 동작 */
+      });
+    });
+  }
+
+  async function init() {
+    bindEvents();
+    renderResult();
+    renderHistory();
+    bindInstall();
+    registerServiceWorker();
+    await initEngine();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init, { once: true });
+  } else {
+    init();
+  }
+})();
