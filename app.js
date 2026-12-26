@@ -11,6 +11,8 @@
   const EMPTY_FRAME_RESET_MS = 700;  // 이 시간 이상 프레임에서 사라져야 같은 번호를 다시 인식
   const MAX_HISTORY = 500;
   const DEFAULT_IDLE_MSG = '‘카메라 시작’을 누르면 바코드를 자동으로 인식합니다';
+  // 호출한 앱으로 돌아가는 링크(?return=)는 pickle:// 스킴만 허용한다(오픈 리다이렉트·XSS 차단)
+  const RETURN_URL_RE = /^pickle:\/\/[a-zA-Z0-9._~:\/?#\[\]@!$&'()*+,;=-]+$/;
 
   const FORMAT_LABELS = {
     ean_13: 'EAN-13', ean_8: 'EAN-8', upc_a: 'UPC-A', upc_e: 'UPC-E',
@@ -49,6 +51,7 @@
     fileGallery: $('fileGallery'),
     chkContinuous: $('chkContinuous'),
     chkBeep: $('chkBeep'),
+    chkAutoCopy: $('chkAutoCopy'),
     scanHint: $('scanHint'),
     resultCard: $('resultCard'),
     resultCode: $('resultCode'),
@@ -59,6 +62,7 @@
     btnCopy: $('btnCopy'),
     btnSavePhoto: $('btnSavePhoto'),
     btnResume: $('btnResume'),
+    btnReturn: $('btnReturn'),
     historyCount: $('historyCount'),
     btnExport: $('btnExport'),
     btnClear: $('btnClear'),
@@ -72,7 +76,7 @@
 
   // ---------- 상태 ----------
   let history = loadHistory();
-  let settings = loadSettings(); // { continuous: true, beep: true }
+  let settings = loadSettings(); // { continuous: true, beep: true, autoCopy: true }
 
   let engineMode = 'none';      // 'native' | 'zxing' | 'none'
   let nativeDetector = null;
@@ -190,14 +194,15 @@
   }
 
   function loadSettings() {
-    const defaults = { continuous: true, beep: true };
+    const defaults = { continuous: true, beep: true, autoCopy: true };
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
       if (!raw) return defaults;
       const s = JSON.parse(raw);
       return {
         continuous: s && typeof s.continuous === 'boolean' ? s.continuous : true,
-        beep: s && typeof s.beep === 'boolean' ? s.beep : true
+        beep: s && typeof s.beep === 'boolean' ? s.beep : true,
+        autoCopy: s && typeof s.autoCopy === 'boolean' ? s.autoCopy : true
       };
     } catch (e) {
       return defaults;
@@ -431,6 +436,48 @@
     resultNoteTimer = setTimeout(() => { els.resultNote.textContent = ''; }, 2600);
   }
 
+  // ---------- 스캔 즉시 자동 복사 ----------
+  async function writeClipboard(text) {
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') return false;
+    try {
+      await navigator.clipboard.writeText(String(text));
+      return true;
+    } catch (e) {
+      return false; // 권한 거부·포커스 없음 등은 조용히 무시
+    }
+  }
+
+  async function autoCopyToClipboard(code) {
+    const ok = await writeClipboard(code);
+    if (!ok) return; // 실패 시에는 안내 없이 수동 ‘번호 복사’ 버튼을 사용하게 둔다
+    if (!lastResult || lastResult.code !== code) return; // 그 사이 새 결과가 들어왔으면 건너뜀
+    showResultNote('클립보드에 자동 복사됨');
+    showToast('클립보드에 자동 복사됨');
+  }
+
+  // ---------- 호출한 앱으로 돌아가기 (?return=pickle://...) ----------
+  function setupReturnButton() {
+    const btn = els.btnReturn;
+    if (!btn) return;
+    let raw = null;
+    try {
+      raw = new URLSearchParams(window.location.search).get('return');
+    } catch (e) {
+      raw = null;
+    }
+    const valid = typeof raw === 'string' && raw.length > 0 && !/[\r\n]/.test(raw) && (() => {
+      const m = RETURN_URL_RE.exec(raw);
+      return !!m && m[0] === raw;
+    })();
+    if (!valid) {
+      btn.hidden = true;
+      btn.removeAttribute('href');
+      return;
+    }
+    btn.setAttribute('href', raw);
+    btn.hidden = false;
+  }
+
   // ---------- 인식 성공 처리 ----------
   function onScanSuccess(code, format, ts, captureSource) {
     lastResult = { code, format, ts };
@@ -442,6 +489,7 @@
     feedbackSuccess();
     flashResult();
     showResultNote('기록에 추가됨');
+    if (settings.autoCopy) autoCopyToClipboard(code);
     if (captureSource) captureResultImage(captureSource, token);
     if (!settings.continuous && running) {
       stopCamera('인식 완료 — ‘다시 스캔’을 누르면 계속합니다');
@@ -1151,6 +1199,11 @@
 
     els.chkContinuous.checked = settings.continuous;
     els.chkBeep.checked = settings.beep;
+    els.chkAutoCopy.checked = settings.autoCopy;
+    els.chkAutoCopy.addEventListener('change', () => {
+      settings.autoCopy = !!els.chkAutoCopy.checked;
+      saveSettings();
+    });
     els.chkContinuous.addEventListener('change', () => {
       settings.continuous = !!els.chkContinuous.checked;
       saveSettings();
@@ -1211,6 +1264,7 @@
 
   async function init() {
     bindEvents();
+    setupReturnButton();
     renderResult();
     renderHistory();
     bindInstall();

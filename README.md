@@ -12,6 +12,8 @@
 - **지원 형식** — EAN-13, EAN-8, UPC-A, UPC-E, Code 128, Code 39, Code 93, ITF, QR Code, DataMatrix, PDF417, Aztec, Codabar.
 - **인식 엔진** — Android Chrome 내장 `BarcodeDetector` 우선 사용, 미지원 환경에서는 저장소에 포함된 ZXing(`zxing.min.js`, 오프라인 동작)으로 자동 폴백.
 - **피드백** — 큰 번호 표시, 형식 태그, 번호 복사, 비프음(Web Audio, 켜기/끄기), 진동(`navigator.vibrate(80)`).
+- **자동 복사** — 스캔 성공 시 `navigator.clipboard.writeText`로 번호를 자동 복사하고 결과 카드에 `클립보드에 자동 복사됨`을 표시. 브라우저가 복사를 막으면 조용히 무시하고 `번호 복사` 버튼으로 수동 복사. `자동 복사` 토글로 끌 수 있음(기본 켜짐, `localStorage` 저장).
+- **호출한 앱으로 돌아가기** — 주소에 `?return=pickle://...`(안전한 `pickle://` 스킴만 허용)이 있으면 결과 카드에 `앱으로 돌아가기` 링크를 표시. 그 외 값이나 파라미터가 없으면 숨김.
 - **중복 방지** — 같은 번호는 화면에 계속 잡혀 있으면 한 번만 기록, 사라졌다 다시 비춰도 2초 쿨다운. `연속 스캔` 끄면 한 번 인식 후 멈춤.
 - **기록 관리** — `localStorage` 저장, 항목별 메모, 개별 삭제, 전체 삭제(인라인 2단계 확인), CSV 내보내기(UTF-8 BOM, 엑셀 한글 호환).
 - **PWA** — `manifest.json`, 서비스 워커(`sw.js`) 앱 셸 오프라인 캐시, 192/512 아이콘. HTTPS(GitHub Pages)에서 홈 화면에 추가 가능.

@@ -442,6 +442,15 @@ body {
 .result-actions .btn { flex: 1 1 0; min-width: 0; padding: 0 10px; white-space: nowrap; }
 .result-actions .btn[hidden] { display: none; }
 
+/* 호출한 앱으로 돌아가기 링크 (?return=pickle://...) */
+.result-return {
+  display: flex;
+  width: 100%;
+  margin-top: 8px;
+  text-decoration: none;
+}
+.result-return[hidden] { display: none; }
+
 /* ---------- 기록 ---------- */
 .history-head {
   display: flex;
