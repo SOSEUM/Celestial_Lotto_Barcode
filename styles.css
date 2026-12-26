@@ -452,7 +452,7 @@ body {
 .result-return[hidden] { display: none; }
 
 /* ---------- 기록 ---------- */
-.bulk-return.result-return { margin-top: 0; margin-bottom: 10px; }
+.bulk-return.result-return { margin-top: 0; margin-bottom: 12px; }
 
 .history-head {
   display: flex;
@@ -464,6 +464,20 @@ body {
 }
 
 .history-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* 전체 복사·목록 공유: 기록 헤더 아래 독립된 2열 큰 버튼 행 */
+.bulk-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.bulk-actions .btn {
+  min-width: 0;
+  padding: 0 10px;
+  white-space: nowrap;
+}
 
 .count {
   display: inline-block;

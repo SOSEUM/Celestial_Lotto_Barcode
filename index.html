@@ -15,7 +15,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=5">
 </head>
 <body>
   <div class="app">
@@ -102,11 +102,14 @@
         <div class="history-head">
           <h2 class="card-title" id="historyTitle">스캔 기록 <span id="historyCount" class="count">0</span></h2>
           <div class="history-tools">
-            <button id="btnCopyAll" class="btn small primary" type="button" disabled>전체 복사</button>
-            <button id="btnShareAll" class="btn small" type="button" disabled>목록 공유</button>
             <button id="btnExport" class="btn small" type="button">CSV 내보내기</button>
             <button id="btnClear" class="btn small danger" type="button">전체 삭제</button>
           </div>
+        </div>
+
+        <div class="bulk-actions">
+          <button id="btnCopyAll" class="btn primary" type="button" disabled>전체 복사</button>
+          <button id="btnShareAll" class="btn" type="button" disabled>목록 공유</button>
         </div>
 
         <a id="btnReturnBulk" class="btn primary result-return bulk-return" href="#" hidden>앱으로 돌아가기</a>
@@ -130,6 +133,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./zxing.min.js" defer></script>
-  <script src="./app.js" defer></script>
+  <script src="./app.js?v=5" defer></script>
 </body>
 </html>
