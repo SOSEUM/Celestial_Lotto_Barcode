@@ -25,7 +25,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=7">
+  <link rel="stylesheet" href="./styles.css?v=8">
 </head>
 <body>
   <div class="app">
@@ -114,7 +114,7 @@
           <button id="btnSavePhoto" class="btn" type="button" disabled>사진 저장</button>
           <button id="btnResume" class="btn" type="button" hidden>다시 스캔</button>
         </div>
-        <a id="btnReturn" class="btn primary result-return" href="#" hidden>앱으로 돌아가기</a>
+        <button id="btnReturn" class="btn primary result-return" type="button" hidden>복사하고 돌아가기</button>
       </section>
 
       <!-- 기록 -->
@@ -134,7 +134,7 @@
           <button id="btnShareAll" class="btn" type="button" disabled>목록 공유</button>
         </div>
 
-        <a id="btnReturnBulk" class="btn primary result-return bulk-return" href="#" hidden>앱으로 돌아가기</a>
+        <button id="btnReturnBulk" class="btn primary result-return bulk-return" type="button" hidden>복사하고 돌아가기</button>
 
         <div id="clearConfirm" class="clear-confirm" role="alertdialog" aria-label="전체 삭제 확인" hidden>
           <span>기록을 모두 삭제할까요?</span>
@@ -155,6 +155,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./zxing.min.js" defer></script>
-  <script src="./app.js?v=7" defer></script>
+  <script src="./app.js?v=8" defer></script>
 </body>
 </html>

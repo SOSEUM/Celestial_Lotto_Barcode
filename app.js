@@ -16,6 +16,8 @@
   const DEFAULT_IDLE_MSG = '‘카메라 시작’을 누르면 바코드를 자동으로 인식합니다';
   // 호출한 앱으로 돌아가는 링크(?return=)는 pickle:// 스킴만 허용한다(오픈 리다이렉트·XSS 차단)
   const RETURN_URL_RE = /^pickle:\/\/[a-zA-Z0-9._~:\/?#\[\]@!$&'()*+,;=-]+$/;
+  // [복사하고 돌아가기] 안내 문구
+  const COPY_AND_RETURN_MSG = '복사 완료 · 피클 앱으로 이동 중 (이 창은 닫으셔도 됩니다)';
 
   const FORMAT_LABELS = {
     ean_13: 'EAN-13', ean_8: 'EAN-8', upc_a: 'UPC-A', upc_e: 'UPC-E',
@@ -118,6 +120,7 @@
   let memoPersistTimer = null;
   let deferredInstallPrompt = null;
   let returnHref = null;          // ?return=pickle://... 검증을 통과한 복귀 주소
+  let returnBusy = false;         // [복사하고 돌아가기] 처리 중 중복 클릭 방지
 
   const zxCanvas = document.createElement('canvas');
   const zxCtx = zxCanvas.getContext('2d', { willReadFrequently: true });
@@ -457,6 +460,7 @@
       els.resultFormat.textContent = '형식';
       els.resultTime.textContent = '';
       els.btnCopy.disabled = true;
+      if (els.btnReturn) els.btnReturn.disabled = true;
       setResultThumb(null);
       els.btnSavePhoto.disabled = true;
       return;
@@ -476,6 +480,7 @@
     els.resultFormat.textContent = isLotto ? '로또 6/45' : formatLabel(lastResult.format);
     els.resultTime.textContent = fmtDateTime(lastResult.ts);
     els.btnCopy.disabled = false;
+    if (els.btnReturn) els.btnReturn.disabled = false;
     setResultThumb(lastCapture ? lastCapture.url : null);
     els.btnSavePhoto.disabled = !lastCapture;
   }
@@ -663,16 +668,13 @@
     showToast('클립보드에 자동 복사됨');
   }
 
-  // ---------- 호출한 앱으로 돌아가기 (?return=pickle://...) ----------
+  // ---------- 복사하고 돌아가기 (?return=pickle://...) ----------
+  // ?return= 값이 안전한 pickle:// 주소일 때만 [복사하고 돌아가기] 버튼을 노출한다.
+  // 일반 [번호 복사]·[전체 복사] 버튼은 그대로 두어 단독 웹 사용에는 영향이 없다.
   function setupReturnButton() {
     returnHref = null;
-    const bulk = els.btnReturnBulk;
-    if (bulk) {
-      bulk.hidden = true;
-      bulk.removeAttribute('href');
-    }
     const btn = els.btnReturn;
-    if (!btn) return;
+    const bulk = els.btnReturnBulk;
     let raw = null;
     try {
       raw = new URLSearchParams(window.location.search).get('return');
@@ -684,21 +686,66 @@
       return !!m && m[0] === raw;
     })();
     if (!valid) {
-      btn.hidden = true;
-      btn.removeAttribute('href');
+      if (btn) btn.hidden = true;
+      if (bulk) bulk.hidden = true;
       return;
     }
     returnHref = raw;
-    btn.setAttribute('href', raw);
-    btn.hidden = false;
+    if (btn) {
+      btn.hidden = false;
+      btn.disabled = !lastResult; // 복사할 결과가 생기면 renderResult()에서 활성화
+    }
+    updateBulkButtons();
   }
 
-  // 전체 복사 성공 후 기록 영역에서도 호출한 앱으로 바로 돌아갈 수 있게 복귀 링크를 노출
-  function revealBulkReturn() {
-    const bulk = els.btnReturnBulk;
-    if (!bulk || !returnHref) return;
-    bulk.setAttribute('href', returnHref);
-    bulk.hidden = false;
+  // 사용자 클릭 제스처 안에서 호출한다:
+  // (1) 카메라·스캔 스트림 즉시 정지 → (2) 클립보드 복사 → (3) 복사 성공 시 지연 없이 복귀 주소로 이동
+  // → (4) 맨 마지막에 보조로만 창 닫기 시도. 복사에 실패하면 자동 복귀하지 않는다.
+  async function copyAndReturn(mode) {
+    if (!returnHref || returnBusy) return;
+    const bulk = mode === 'bulk';
+    const text = bulk ? historyCodesText() : (lastResult ? lastResult.code : '');
+    if (!text) {
+      showToast(bulk ? '복사할 기록이 없습니다' : '복사할 결과가 없습니다');
+      return;
+    }
+    returnBusy = true;
+    const buttons = [els.btnReturn, els.btnReturnBulk].filter(Boolean);
+    buttons.forEach((b) => { b.disabled = true; });
+
+    // (1) 클릭 제스처 안에서 카메라·스캔 스트림 즉시 정지
+    stopCamera();
+
+    // (2) 클립보드 복사 (Clipboard API 우선, 실패 시 textarea + execCommand 폴백)
+    const ok = await writeClipboardRobust(text);
+
+    if (!ok) {
+      // 복사 실패: 자동 복귀하지 않고 실패 안내만 남긴다. 기존 복사 버튼은 그대로 사용 가능.
+      returnBusy = false;
+      buttons.forEach((b) => { b.disabled = false; });
+      const failMsg = bulk
+        ? '복사하지 못했습니다. ‘전체 복사’를 누른 뒤 다시 시도해 주세요'
+        : '복사하지 못했습니다. ‘번호 복사’를 누른 뒤 다시 시도해 주세요';
+      setViewportMessage(failMsg, true);
+      showToast(failMsg, 3600);
+      return;
+    }
+
+    // (3) 복사 완료: 화면 안내 문구를 바꾸고 곧바로 복귀 주소로 이동 (setTimeout으로 미루지 않음)
+    clearTimeout(resultNoteTimer);
+    els.resultNote.textContent = COPY_AND_RETURN_MSG;
+    setViewportMessage(COPY_AND_RETURN_MSG, false);
+    showToast(COPY_AND_RETURN_MSG, 4000);
+    window.location.href = returnHref;
+
+    // (4) 맨 마지막에 보조로만 창 닫기 시도 (실패해도 무시)
+    try { window.close(); } catch (e) { /* 무시 */ }
+
+    // 이동이 취소(팝업 닫기 등)됐을 때 다시 누를 수 있게 잠시 뒤 풀어 준다
+    setTimeout(() => {
+      returnBusy = false;
+      buttons.forEach((b) => { b.disabled = false; });
+    }, 1500);
   }
 
   // ---------- 인식 성공 처리 ----------
@@ -755,9 +802,9 @@
     const empty = history.length === 0;
     if (els.btnCopyAll) els.btnCopyAll.disabled = empty;
     if (els.btnShareAll) els.btnShareAll.disabled = empty;
-    if (empty && els.btnReturnBulk) {
-      els.btnReturnBulk.hidden = true;
-      els.btnReturnBulk.removeAttribute('href');
+    if (els.btnReturnBulk) {
+      els.btnReturnBulk.hidden = empty || !returnHref;
+      els.btnReturnBulk.disabled = empty;
     }
   }
 
@@ -1034,7 +1081,6 @@
       return;
     }
     showToast(`${history.length}개 항목을 복사했습니다`);
-    revealBulkReturn();
   }
 
   async function shareAllHistory() {
@@ -1579,6 +1625,8 @@
     els.btnCopy.addEventListener('click', () => {
       if (lastResult) copyText(lastResult.code);
     });
+    if (els.btnReturn) els.btnReturn.addEventListener('click', () => copyAndReturn('result'));
+    if (els.btnReturnBulk) els.btnReturnBulk.addEventListener('click', () => copyAndReturn('bulk'));
     if (els.btnToggleRaw) els.btnToggleRaw.addEventListener('click', () => {
       if (!lastResult) return;
       const lotto = parseLottoQr(lastResult.code);

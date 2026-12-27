@@ -2,14 +2,14 @@
  * HTML·JS·CSS는 항상 네트워크 우선(최신 파일을 받아 HTML/JS 버전 엇박자 방지),
  * 네트워크가 없을 때만 캐시로 폴백한다. 아이콘·매니페스트 등 나머지 자산은 캐시 우선.
  */
-const CACHE_NAME = 'barcode-scanner-v7';
+const CACHE_NAME = 'barcode-scanner-v8';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
-  './styles.css?v=7',
+  './styles.css?v=8',
   './app.js',
-  './app.js?v=7',
+  './app.js?v=8',
   './zxing.min.js',
   './manifest.json',
   './icon-192.png',
@@ -17,7 +17,7 @@ const APP_SHELL = [
   './icon-maskable-512.png'
 ];
 
-// 이 범위의 HTML·JS·CSS(버전 쿼리 ?v=7 포함)는 네트워크 우선
+// 이 범위의 HTML·JS·CSS(버전 쿼리 ?v=8 포함)는 네트워크 우선
 const NETWORK_FIRST_RE = /\.(?:html|js|css)$/i;
 const ROOT_PATH = new URL('./', self.location.href).pathname;
 
