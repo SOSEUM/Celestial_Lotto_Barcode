@@ -41,7 +41,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=12">
+  <link rel="stylesheet" href="./styles.css?v=13">
 </head>
 <body>
   <div class="app">
@@ -67,6 +67,9 @@
         <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="false">라이트</button>
         <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false">다크</button>
         <button type="button" class="theme-btn" data-theme-choice="cosmic" aria-pressed="false">밤하늘</button>
+      </div>
+      <div class="theme-help-row">
+        <button id="btnThemeHelp" class="theme-help-btn" type="button" aria-haspopup="dialog" aria-controls="themeHelpDialog">테마 문제 해결?</button>
       </div>
     </header>
 
@@ -177,9 +180,43 @@
     </main>
   </div>
 
+  <!-- v13: 테마 문제 해결 안내 모달 (닫기 버튼·바깥 클릭·ESC로 닫힘) -->
+  <dialog id="themeHelpDialog" class="theme-help-dialog" aria-labelledby="themeHelpTitle">
+    <div class="theme-help-head">
+      <h2 id="themeHelpTitle" class="theme-help-title">테마 색이 이상하게 보이나요?</h2>
+      <button id="btnThemeHelpX" class="theme-help-x" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="theme-help-body">
+      <section class="help-section">
+        <h3>삼성 인터넷 (안드로이드)</h3>
+        <p>삼성 인터넷의 <b>강제 다크 모드</b>는 웹페이지의 <code class="help-code">color-scheme</code> 설정을 무시하고 색을 검게 바꿉니다. 아래 방법 중 하나를 해 보세요.</p>
+        <ol class="help-steps">
+          <li><b>방법 1</b> — 메뉴(≡) → 설정 → <span class="help-path">웹페이지 보기 및 스크롤</span> → <span class="help-path">다크 모드</span> → <b>“웹페이지 다크 모드” 끄기</b></li>
+          <li><b>방법 2</b> — 메뉴(≡) → 설정 → <span class="help-path">유용한 기능</span> → <span class="help-path">실험실</span> → <b>“웹사이트 다크 테마 사용” 켜기</b><br><span class="help-sub">기기·버전에 따라 메뉴 이름이 다를 수 있습니다.</span></li>
+          <li><b>방법 3</b> — <b>Chrome</b> 브라우저로 열기</li>
+        </ol>
+      </section>
+      <section class="help-section">
+        <h3>아이폰 (Safari)</h3>
+        <p>기본 설정에서는 강제 다크가 없어 <b>원래 색 그대로</b> 나옵니다. 만약 색이 반전되어 보이면 아래를 확인해 보세요.</p>
+        <ul class="help-steps">
+          <li>설정 → 손쉬운 사용 → <span class="help-path">디스플레이 및 텍스트 크기</span> → <b>스마트 반전 / 클래식 반전</b>이 켜져 있는지 확인</li>
+          <li>Safari <b>페이지 메뉴 → 확장 프로그램</b>에서 다크 모드 확장(<span class="help-path">Dark Reader</span>, <span class="help-path">Noir</span> 등)이 켜져 있으면 <b>이 사이트만 끄기</b></li>
+        </ul>
+      </section>
+      <section class="help-section">
+        <h3>새로고침 팁</h3>
+        <p>예전 화면이 남아 있다면 한 번 <b>새로고침</b>하거나 앱을 닫았다가 다시 열어 주세요.</p>
+      </section>
+    </div>
+    <div class="theme-help-foot">
+      <button id="btnThemeHelpClose" class="btn primary" type="button">닫기</button>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./zxing.min.js" defer></script>
-  <script src="./app.js?v=12" defer></script>
+  <script src="./app.js?v=13" defer></script>
 </body>
 </html>

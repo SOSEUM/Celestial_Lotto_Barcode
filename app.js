@@ -9,7 +9,7 @@
   // 화면 테마 5종(소슴·시스템·라이트·다크·밤하늘) — Celestial Lotto 본 프로그램과 같은 순서
   // v11: 새 키(barcodeScanner.theme.v2)로 전환 — 이전 v1에 저장된 라이트·시스템 값은 읽지 않는다.
   const THEME_KEY = 'barcodeScanner.theme.v2';
-  const THEME_VALUES = ['soseum', 'system', 'light', 'dark', 'cosmic'];
+  const THEME_VALUES = ['soseum', 'system', 'light', 'dark', 'cosmic']; // v13: 기본 소슴 그대로
   const THEME_COLORS = { light: '#FFFFFF', dark: '#14181D', soseum: '#EEF3F0', cosmic: '#0B1020' };
   const COOLDOWN_MS = 2000;          // 같은 번호 연속 중복 방지 쿨다운
   const EMPTY_FRAME_RESET_MS = 700;  // 이 시간 이상 프레임에서 사라져야 같은 번호를 다시 인식
@@ -85,6 +85,10 @@
     historySummary: $('historySummary'),
     historyList: $('historyList'),
     historyEmpty: $('historyEmpty'),
+    themeHelpBtn: $('btnThemeHelp'),
+    themeHelpDialog: $('themeHelpDialog'),
+    themeHelpClose: $('btnThemeHelpClose'),
+    themeHelpX: $('btnThemeHelpX'),
     toast: $('toast')
   };
 
@@ -261,10 +265,46 @@
     applyTheme();
   }
 
+  /* v13: 테마 문제 해결 안내 모달 — 열기/닫기.
+     닫기는 닫기 버튼·✕ 버튼·바깥(백드롭) 클릭·ESC(<dialog> 기본) 모두 지원한다. */
+  function openThemeHelp() {
+    const dlg = els.themeHelpDialog;
+    if (!dlg) return;
+    if (typeof dlg.showModal === 'function') {
+      if (!dlg.open) dlg.showModal();
+    } else {
+      dlg.setAttribute('open', '');
+    }
+  }
+
+  function closeThemeHelp() {
+    const dlg = els.themeHelpDialog;
+    if (!dlg) return;
+    if (typeof dlg.close === 'function') {
+      if (dlg.open) dlg.close();
+    } else {
+      dlg.removeAttribute('open');
+    }
+  }
+
   function bindTheme() {
     document.querySelectorAll('.theme-btn').forEach((b) => {
       b.addEventListener('click', () => setTheme(b.dataset.themeChoice));
     });
+    if (els.themeHelpBtn) els.themeHelpBtn.addEventListener('click', openThemeHelp);
+    if (els.themeHelpClose) els.themeHelpClose.addEventListener('click', closeThemeHelp);
+    if (els.themeHelpX) els.themeHelpX.addEventListener('click', closeThemeHelp);
+    if (els.themeHelpDialog) {
+      // <dialog> 바깥(::backdrop) 클릭 시 이벤트 대상이 dialog 자신이 된다.
+      els.themeHelpDialog.addEventListener('click', (e) => {
+        if (e.target === els.themeHelpDialog) closeThemeHelp();
+      });
+      // ESC는 <dialog>가 스스로 닫지만, 구형 브라우저용으로 한 번 더 받아 둔다.
+      els.themeHelpDialog.addEventListener('cancel', (e) => {
+        e.preventDefault();
+        closeThemeHelp();
+      });
+    }
     // '시스템' 모드일 때 운영체제 화면 모드가 바뀌면 theme-color 메타도 같이 바꿔 준다.
     try {
       const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');

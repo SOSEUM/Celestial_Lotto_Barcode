@@ -2,15 +2,16 @@
  * HTML·JS·CSS는 항상 네트워크 우선(최신 파일을 받아 HTML/JS 버전 엇박자 방지),
  * 네트워크가 없을 때만 캐시로 폴백한다. 아이콘·매니페스트 등 나머지 자산은 캐시 우선.
  * v12: 새 버전이 활성화되면 열려 있던(백그라운드에 있던) 페이지도 새 버전으로 다시 불러오게 한다.
+ * v13: 테마 문제 해결 안내 모달 추가 — 캐시 이름·버전 쿼리를 v13으로 올린다.
  */
-const CACHE_NAME = 'barcode-scanner-v12';
+const CACHE_NAME = 'barcode-scanner-v13';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
-  './styles.css?v=12',
+  './styles.css?v=13',
   './app.js',
-  './app.js?v=12',
+  './app.js?v=13',
   './zxing.min.js',
   './manifest.json',
   './img/soseum-maker-logo.png',
@@ -19,7 +20,7 @@ const APP_SHELL = [
   './icon-maskable-512.png'
 ];
 
-// 이 범위의 HTML·JS·CSS(버전 쿼리 ?v=12 포함)는 네트워크 우선
+// 이 범위의 HTML·JS·CSS(버전 쿼리 ?v=13 포함)는 네트워크 우선
 const NETWORK_FIRST_RE = /\.(?:html|js|css)$/i;
 const ROOT_PATH = new URL('./', self.location.href).pathname;
 
