@@ -37,7 +37,7 @@ html[data-theme="light"] {
   --ball-shadow: inset 0 -2px 0 rgba(15, 23, 42, 0.2), 0 1px 2px rgba(15, 23, 42, 0.28);
   --radius: 16px;
   --tap: 48px;
-  color-scheme: light;
+  color-scheme: only light;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -126,7 +126,7 @@ html[data-theme="soseum"] {
   --ball-shadow: inset 0 -2px 0 rgba(15, 23, 42, 0.2), 0 1px 2px rgba(15, 23, 42, 0.28);
   --radius: 16px;
   --tap: 48px;
-  color-scheme: light;
+  color-scheme: only light;
 }
 
 html[data-theme="cosmic"] {
@@ -163,6 +163,16 @@ html[data-theme="cosmic"] body {
     radial-gradient(circle at 10% 24%, rgba(244, 201, 93, 0.08), transparent 40%);
   background-repeat: no-repeat;
 }
+
+/* v12: 삼성 인터넷 '웹페이지 강제 다크 모드'(Auto Dark)가 밝은 테마의 흰 배경·소슴 로고까지
+ * 검게 반전시키지 않도록 테마별 color-scheme을 명시한다.
+ * 밝은 테마 = only light(자동 다크 대상에서 제외), 어두운 테마 = dark(그대로 둔다).
+ * <meta name="color-scheme">와 html.style.colorScheme도 index.html·app.js에서 같은 값으로 맞춘다. */
+html[data-theme="soseum"],
+html[data-theme="light"] { color-scheme: only light; }
+html[data-theme="dark"],
+html[data-theme="cosmic"] { color-scheme: dark; }
+html:not([data-theme]) { color-scheme: light dark; }
 
 * { box-sizing: border-box; }
 
@@ -236,6 +246,7 @@ body {
     padding: 3px 5px;
     border-radius: 7px;
     background: var(--mist);
+    color-scheme: only light;   /* 칩의 밝은 Mist 배경도 자동 다크로 눌리지 않게 */
   }
 }
 
@@ -245,6 +256,7 @@ html[data-theme="cosmic"] .maker-logo {
   padding: 3px 5px;
   border-radius: 7px;
   background: var(--mist);
+  color-scheme: only light;   /* 칩의 밝은 Mist 배경도 자동 다크로 눌리지 않게 */
 }
 
 .brand-icon { border-radius: 8px; flex: none; }

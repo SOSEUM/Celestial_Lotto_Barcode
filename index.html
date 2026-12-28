@@ -6,6 +6,7 @@
   <title>바코드 스캐너</title>
   <meta name="description" content="안드로이드 크롬·아이폰 사파리에서 카메라로 바코드·QR을 바로 스캔하고 기록을 관리하는 웹앱(PWA)">
   <meta name="theme-color" id="themeColor" content="#EEF3F0">
+  <meta name="color-scheme" content="only light" id="metaColorScheme">
   <script>
     /* 저장된 화면 테마를 첫 페인트 전에 적용해 깜박임을 막는다.
        테마 5종: soseum(첫 실행 기본) · system(OS 화면 모드 따름) · light · dark · cosmic */
@@ -24,10 +25,15 @@
         var colors = { light: '#FFFFFF', dark: '#14181D', soseum: '#EEF3F0', cosmic: '#0B1020' };
         var meta = document.getElementById('themeColor');
         if (meta) meta.setAttribute('content', colors[effective] || '#EEF3F0');
+        /* v12: 삼성 인터넷 '웹페이지 강제 다크 모드'가 소슴·라이트의 흰 배경을 검게 반전시키지 않도록
+           테마에 맞는 color-scheme을 선언한다. 밝은 테마 = only light, 어두운 테마 = dark */
+        var scheme = (effective === 'dark' || effective === 'cosmic') ? 'dark' : 'only light';
+        var scMeta = document.getElementById('metaColorScheme');
+        if (scMeta) scMeta.setAttribute('content', scheme);
+        document.documentElement.style.colorScheme = scheme;
       } catch (e) {}
     })();
   </script>
-  <meta name="color-scheme" content="light dark">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="바코드 스캐너">
@@ -35,7 +41,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=11">
+  <link rel="stylesheet" href="./styles.css?v=12">
 </head>
 <body>
   <div class="app">
@@ -174,6 +180,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./zxing.min.js" defer></script>
-  <script src="./app.js?v=11" defer></script>
+  <script src="./app.js?v=12" defer></script>
 </body>
 </html>

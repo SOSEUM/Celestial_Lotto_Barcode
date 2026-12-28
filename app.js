@@ -240,8 +240,15 @@
     const root = document.documentElement;
     if (theme === 'system') root.removeAttribute('data-theme');
     else root.setAttribute('data-theme', theme);
+    const effective = effectiveTheme();
     const meta = document.getElementById('themeColor');
-    if (meta) meta.setAttribute('content', THEME_COLORS[effectiveTheme()] || '#EEF3F0');
+    if (meta) meta.setAttribute('content', THEME_COLORS[effective] || '#EEF3F0');
+    /* v12: 삼성 인터넷 '웹페이지 강제 다크 모드'가 흰 배경 테마를 검게 반전시키지 않도록
+       테마에 맞는 color-scheme을 meta와 html에 반영한다(밝은 테마 = only light, 어두운 테마 = dark). */
+    const scheme = (effective === 'dark' || effective === 'cosmic') ? 'dark' : 'only light';
+    const schemeMeta = document.getElementById('metaColorScheme');
+    if (schemeMeta) schemeMeta.setAttribute('content', scheme);
+    root.style.colorScheme = scheme;
     document.querySelectorAll('.theme-btn').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.themeChoice === theme));
     });
@@ -1646,11 +1653,55 @@
     });
   }
 
+  // ---------- 새 버전 자동 반영 (v12) ----------
+  // 앱을 다시 열었을 때(백그라운드 → 포그라운드) 서비스 워커에 새 버전이 있는지 확인한다.
+  // 새 서비스 워커가 제어권을 가져가면(controllerchange) 새로고침을 \"딱 한 번만\" 해서
+  // 열어 둔 화면에도 새 테마·CSS를 바로 적용한다. (무한 새로고침은 sessionStorage 가드로 막는다)
+  const UPDATE_RELOAD_FLAG = 'barcodeScanner.reloadedForUpdate';
+  const UPDATE_CHECK_GAP_MS = 60000;   // 업데이트 확인은 1분에 한 번만
+
+  function setupAutoUpdate() {
+    if (!('serviceWorker' in navigator)) return;
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    let alreadyReloaded = false;
+    try { alreadyReloaded = sessionStorage.getItem(UPDATE_RELOAD_FLAG) === '1'; } catch (e) { /* 무시 */ }
+    if (alreadyReloaded) {
+      // 이 새로고침은 업데이트 반영으로 이미 한 번 일어난 것 — 표시를 지워 다음 업데이트 때 다시 반영되게 한다.
+      try { sessionStorage.removeItem(UPDATE_RELOAD_FLAG); } catch (e) { /* 무시 */ }
+    }
+
+    const reloadOnce = () => {
+      if (!hadController || reloading || alreadyReloaded) return;
+      reloading = true;
+      try { sessionStorage.setItem(UPDATE_RELOAD_FLAG, '1'); } catch (e) { /* 무시 */ }
+      location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', reloadOnce);
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data && event.data.type === 'sw-activated') reloadOnce();
+    });
+
+    let lastCheck = 0;
+    const checkForUpdate = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastCheck < UPDATE_CHECK_GAP_MS) return;
+      lastCheck = now;
+      navigator.serviceWorker.getRegistration().then((reg) => {
+        if (reg) return reg.update();
+      }).catch(() => { /* 오프라인이면 다음에 다시 확인 */ });
+    };
+    document.addEventListener('visibilitychange', checkForUpdate);
+    window.addEventListener('pageshow', checkForUpdate);
+  }
+
   async function init() {
     bindEvents();
     bindTheme();
     applyTheme();
     setupReturnButton();
+    setupAutoUpdate();
     renderResult();
     renderHistory();
     bindInstall();
