@@ -11,7 +11,8 @@
        테마 5종: soseum(첫 실행 기본) · system(OS 화면 모드 따름) · light · dark · cosmic */
     (function () {
       try {
-        var saved = localStorage.getItem('barcodeScanner.theme.v1');
+        /* v11: 저장 키를 theme.v2로 새로 시작 — 이전 v1에 남은 라이트·시스템 값 때문에 다른 테마로 열리지 않게 한다. */
+        var saved = localStorage.getItem('barcodeScanner.theme.v2');
         var valid = { soseum: 1, system: 1, light: 1, dark: 1, cosmic: 1 };
         if (!saved || !valid[saved]) saved = 'soseum';
         var effective = saved;
@@ -20,7 +21,7 @@
         } else {
           document.documentElement.setAttribute('data-theme', saved);
         }
-        var colors = { light: '#F4F6F8', dark: '#14181D', soseum: '#EEF3F0', cosmic: '#0B1020' };
+        var colors = { light: '#FFFFFF', dark: '#14181D', soseum: '#EEF3F0', cosmic: '#0B1020' };
         var meta = document.getElementById('themeColor');
         if (meta) meta.setAttribute('content', colors[effective] || '#EEF3F0');
       } catch (e) {}
@@ -34,7 +35,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=10">
+  <link rel="stylesheet" href="./styles.css?v=11">
 </head>
 <body>
   <div class="app">
@@ -166,13 +167,13 @@
         <p id="historyEmpty" class="history-empty">아직 스캔한 기록이 없습니다.</p>
       </section>
 
-      <p class="privacy-note">카메라 영상은 기기 밖으로 전송되지 않으며, 스캔 기록은 이 브라우저에만 저장됩니다.</p>
+      <p class="privacy-note">카메라 영상은 기기 밖으로 전송되지 않으며, 스캔 기록은 앱을 연 동안에만 표시되고 저장되지 않습니다.</p>
     </main>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./zxing.min.js" defer></script>
-  <script src="./app.js?v=10" defer></script>
+  <script src="./app.js?v=11" defer></script>
 </body>
 </html>

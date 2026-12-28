@@ -1,16 +1,16 @@
 /* 바코드 스캐너 PWA — 앱 로직
  * - Android Chrome 내장 BarcodeDetector 우선, 미지원 시 저장소에 포함된 ZXing(오프라인 번들)으로 폴백
- * - 카메라 영상은 기기 밖으로 나가지 않음. 기록·설정은 localStorage에만 저장.
+ * - 카메라 영상은 기기 밖으로 나가지 않음. 설정·테마만 localStorage에 저장하고, 스캔 기록은 앱을 연 동안 메모리에만 둔다.
  */
 (() => {
   'use strict';
 
-  const HISTORY_KEY = 'barcodeScanner.history.v1';
   const SETTINGS_KEY = 'barcodeScanner.settings.v1';
-  // 화면 테마 5종(소슴·시스템·라이트·다크·밤하늘) — Celestial Lotto 본 프로그램과 같은 키·순서
-  const THEME_KEY = 'barcodeScanner.theme.v1';
+  // 화면 테마 5종(소슴·시스템·라이트·다크·밤하늘) — Celestial Lotto 본 프로그램과 같은 순서
+  // v11: 새 키(barcodeScanner.theme.v2)로 전환 — 이전 v1에 저장된 라이트·시스템 값은 읽지 않는다.
+  const THEME_KEY = 'barcodeScanner.theme.v2';
   const THEME_VALUES = ['soseum', 'system', 'light', 'dark', 'cosmic'];
-  const THEME_COLORS = { light: '#F4F6F8', dark: '#14181D', soseum: '#EEF3F0', cosmic: '#0B1020' };
+  const THEME_COLORS = { light: '#FFFFFF', dark: '#14181D', soseum: '#EEF3F0', cosmic: '#0B1020' };
   const COOLDOWN_MS = 2000;          // 같은 번호 연속 중복 방지 쿨다운
   const EMPTY_FRAME_RESET_MS = 700;  // 이 시간 이상 프레임에서 사라져야 같은 번호를 다시 인식
   const MAX_HISTORY = 500;
@@ -89,7 +89,9 @@
   };
 
   // ---------- 상태 ----------
-  let history = loadHistory();
+  // v11: 스캔 기록은 앱을 연 동안(메모리)만 유지한다. 앱을 새로 열면 이전에 인식했던 바코드가
+  //      화면에 남지 않고 빈 상태(인식 대기)로 시작한다. (이전 localStorage 기록은 읽지도 지우지도 않는다)
+  let history = [];
   let settings = loadSettings(); // { continuous: true, beep: true, autoCopy: true }
   let theme = loadTheme();       // 'soseum' | 'system' | 'light' | 'dark' | 'cosmic' (화면 테마, localStorage에 저장)
 
@@ -182,35 +184,6 @@
   }
 
   // ---------- 저장 ----------
-  function loadHistory() {
-    try {
-      const raw = localStorage.getItem(HISTORY_KEY);
-      const arr = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(arr)) return [];
-      return arr
-        .filter((h) => h && typeof h.code === 'string')
-        .map((h) => ({
-          id: typeof h.id === 'string' && h.id ? h.id : genId(),
-          code: h.code,
-          format: typeof h.format === 'string' ? h.format : 'unknown',
-          ts: typeof h.ts === 'number' ? h.ts : Date.now(),
-          memo: typeof h.memo === 'string' ? h.memo : ''
-        }));
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function saveHistory() {
-    try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
-      return true;
-    } catch (e) {
-      showToast('저장 공간이 부족해 기록을 저장하지 못했습니다');
-      return false;
-    }
-  }
-
   function loadSettings() {
     const defaults = { continuous: true, beep: true, autoCopy: true };
     try {
@@ -795,7 +768,6 @@
   function addHistoryEntry(code, format, ts) {
     history.unshift({ id: genId(), code, format: format || 'unknown', ts, memo: '' });
     if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
-    saveHistory();
     renderHistory();
   }
 
@@ -951,7 +923,6 @@
       btnSave.classList.add('dirty');
       clearTimeout(memoPersistTimer);
       memoPersistTimer = setTimeout(() => {
-        saveHistory();
         btnSave.classList.remove('dirty');
       }, 700);
     });
@@ -961,7 +932,6 @@
       if (!it) return;
       if (it.memo !== memo.value) it.memo = memo.value;
       clearTimeout(memoPersistTimer);
-      saveHistory();
       btnSave.classList.remove('dirty');
     });
 
@@ -970,14 +940,12 @@
       if (!it) return;
       it.memo = memo.value;
       clearTimeout(memoPersistTimer);
-      saveHistory();
       btnSave.classList.remove('dirty');
       showToast('메모를 저장했습니다');
     });
 
     btnDel.addEventListener('click', () => {
       history = history.filter((h) => h.id !== item.id);
-      saveHistory();
       renderHistory();
       showToast('기록을 삭제했습니다');
     });
@@ -1655,7 +1623,6 @@
     });
     els.btnClearYes.addEventListener('click', () => {
       history = [];
-      saveHistory();
       renderHistory();
       els.clearConfirm.hidden = true;
       showToast('기록을 모두 삭제했습니다');
