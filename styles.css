@@ -1,23 +1,34 @@
 /* 바코드 스캐너 PWA — 스타일 (라이트/다크 모드, 모바일 세로 화면 우선)
  * 화면 모드: 기본(data-theme 없음 = '시스템')은 prefers-color-scheme을 따르고,
- * html[data-theme="light"|"dark"]가 붙으면 시스템 설정과 상관없이 그 모드를 쓴다. */
+ * html[data-theme="light"|"dark"]가 붙으면 시스템 설정과 상관없이 그 모드를 쓴다.
+ * 색상: 소슴(SOSEUM) 전용 색상 시스템(공식 정본) — Deep Emerald #0A4B33 ·
+ *   Champagne Gold #C5A15A · Mist #EEF3F0 · Ink #16241E · Night Emerald #062A1D · Light Gold #D8B978 */
 :root,
 html[data-theme="light"] {
-  --bg: #f4f6fb;
+  /* 소슴(SOSEUM) 공식 색상 정본 */
+  --emerald: #0A4B33;
+  --gold: #C5A15A;
+  --gold-light: #D8B978;
+  --night: #062A1D;
+  --ink: #16241E;
+  --mist: #EEF3F0;
+  --gold-text: #7a5c1c;
+
+  --bg: #EEF3F0;                    /* Mist */
   --surface: #ffffff;
-  --surface-2: #edf1f7;
-  --text: #0f172a;
-  --muted: #5b6472;
-  --border: #d9e1ec;
-  --primary: #0b57d0;
+  --surface-2: #E4EDE8;             /* 보조 버튼·트랙 (Mist보다 한 단계 짙게) */
+  --text: #16241E;                  /* Ink */
+  --muted: #4c5c54;
+  --border: #d5dfd9;
+  --primary: #0A4B33;               /* Deep Emerald */
   --primary-ink: #ffffff;
-  --accent: #0a8f5b;
-  --accent-soft: rgba(10, 143, 91, 0.14);
-  --primary-soft: rgba(11, 87, 208, 0.12);
-  --danger: #c62828;
-  --danger-soft: rgba(198, 40, 40, 0.12);
-  --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.07);
-  --toast-bg: #111827;
+  --accent: #0A4B33;
+  --accent-soft: rgba(10, 75, 51, 0.12);
+  --primary-soft: rgba(10, 75, 51, 0.10);
+  --danger: #a3261c;
+  --danger-soft: rgba(163, 38, 28, 0.10);
+  --shadow: 0 1px 2px rgba(6, 42, 29, 0.06), 0 6px 18px rgba(6, 42, 29, 0.07);
+  --toast-bg: #16241E;              /* Ink */
   --toast-ink: #ffffff;
   --danger-solid-ink: #ffffff;
   --ball-shadow: inset 0 -2px 0 rgba(15, 23, 42, 0.2), 0 1px 2px rgba(15, 23, 42, 0.28);
@@ -28,22 +39,22 @@ html[data-theme="light"] {
 
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) {
-    --bg: #0d1117;
-    --surface: #161b22;
-    --surface-2: #212936;
-    --text: #e6edf3;
-    --muted: #9aa4b2;
-    --border: #2d3743;
-    --primary: #3b82f6;
-    --primary-ink: #ffffff;
-    --accent: #3fb950;
-    --accent-soft: rgba(63, 185, 80, 0.18);
-    --primary-soft: rgba(59, 130, 246, 0.2);
-    --danger: #ff7b7b;
-    --danger-soft: rgba(255, 123, 123, 0.16);
+    --bg: #062A1D;                  /* Night Emerald */
+    --surface: #0A4B33;             /* Deep Emerald */
+    --surface-2: #10573E;
+    --text: #EEF3F0;                /* Mist */
+    --muted: #A9C2B5;
+    --border: #1E6B4F;
+    --primary: #D8B978;             /* Light Gold */
+    --primary-ink: #062A1D;         /* Night Emerald */
+    --accent: #D8B978;
+    --accent-soft: rgba(216, 185, 120, 0.18);
+    --primary-soft: rgba(216, 185, 120, 0.16);
+    --danger: #ffc0ba;
+    --danger-soft: rgba(255, 192, 186, 0.16);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.35);
-    --toast-bg: #e6edf3;
-    --toast-ink: #0d1117;
+    --toast-bg: #EEF3F0;
+    --toast-ink: #062A1D;
     --danger-solid-ink: #1a0b0b;
     --ball-shadow: inset 0 -2px 0 rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.18);
     color-scheme: dark;
@@ -51,22 +62,22 @@ html[data-theme="light"] {
 }
 
 html[data-theme="dark"] {
-  --bg: #0d1117;
-  --surface: #161b22;
-  --surface-2: #212936;
-  --text: #e6edf3;
-  --muted: #9aa4b2;
-  --border: #2d3743;
-  --primary: #3b82f6;
-  --primary-ink: #ffffff;
-  --accent: #3fb950;
-  --accent-soft: rgba(63, 185, 80, 0.18);
-  --primary-soft: rgba(59, 130, 246, 0.2);
-  --danger: #ff7b7b;
-  --danger-soft: rgba(255, 123, 123, 0.16);
+  --bg: #062A1D;                  /* Night Emerald */
+  --surface: #0A4B33;             /* Deep Emerald */
+  --surface-2: #10573E;
+  --text: #EEF3F0;                /* Mist */
+  --muted: #A9C2B5;
+  --border: #1E6B4F;
+  --primary: #D8B978;             /* Light Gold */
+  --primary-ink: #062A1D;         /* Night Emerald */
+  --accent: #D8B978;
+  --accent-soft: rgba(216, 185, 120, 0.18);
+  --primary-soft: rgba(216, 185, 120, 0.16);
+  --danger: #ffc0ba;
+  --danger-soft: rgba(255, 192, 186, 0.16);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.35);
-  --toast-bg: #e6edf3;
-  --toast-ink: #0d1117;
+  --toast-bg: #EEF3F0;
+  --toast-ink: #062A1D;
   --danger-solid-ink: #1a0b0b;
   --ball-shadow: inset 0 -2px 0 rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.18);
   color-scheme: dark;
@@ -105,11 +116,52 @@ body {
   padding: 4px 2px 10px;
 }
 
+.header-top {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
 .brand {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+
+/* 만든 곳(소슴 SOSEUM) — Celestial Lotto 헤더와 같은 스타일: '만든 곳' + 로고 28px */
+.maker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.maker-by { font-weight: 400; color: var(--muted); }
+.maker-logo { display: block; height: 28px; width: auto; flex: none; }
+
+/* 다크 모드에서는 로고의 Deep Emerald 부분이 배경과 겹치므로 Mist 칩 위에 올린다(로고 28px 비율 유지) */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .maker-logo {
+    height: 34px;
+    padding: 3px 5px;
+    border-radius: 7px;
+    background: var(--mist);
+  }
+}
+
+html[data-theme="dark"] .maker-logo {
+  height: 34px;
+  padding: 3px 5px;
+  border-radius: 7px;
+  background: var(--mist);
 }
 
 .brand-icon { border-radius: 8px; flex: none; }
@@ -124,8 +176,10 @@ body {
 .header-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
   flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .badge {
@@ -184,12 +238,12 @@ body {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.theme-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.theme-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 
 .theme-btn[aria-pressed="true"] {
   background: var(--surface);
   color: var(--primary);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 1px 2px rgba(6, 42, 29, 0.14);
 }
 
 /* ---------- 카드 ---------- */
@@ -241,7 +295,7 @@ body {
 }
 
 .btn:active { transform: translateY(1px) scale(0.99); }
-.btn:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
 .btn.primary {
@@ -269,7 +323,7 @@ body {
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
-  background: #05070a;
+  background: var(--night);
   border-radius: 14px;
   overflow: hidden;
   display: flex;
@@ -300,7 +354,7 @@ body {
   gap: 8px;
   padding: 20px;
   text-align: center;
-  color: #c9d4e3;
+  color: #d6e3dc;
   font-size: 14px;
   line-height: 1.5;
   z-index: 1;
@@ -354,8 +408,8 @@ body {
   top: 12%;
   height: 2px;
   border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #34d399 18%, #34d399 82%, transparent);
-  box-shadow: 0 0 10px rgba(52, 211, 153, 0.9);
+  background: linear-gradient(90deg, transparent, var(--gold-light) 18%, var(--gold-light) 82%, transparent);
+  box-shadow: 0 0 10px rgba(216, 185, 120, 0.9);
   opacity: 0;
 }
 
@@ -795,7 +849,7 @@ body {
   font-size: 14px;
 }
 
-.hi-memo:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.hi-memo:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 
 .hi-actions {
   display: flex;

@@ -9,7 +9,7 @@
   const SETTINGS_KEY = 'barcodeScanner.settings.v1';
   const THEME_KEY = 'barcodeScanner.theme.v1';
   const THEME_VALUES = ['system', 'light', 'dark'];
-  const THEME_COLORS = { light: '#f4f6fb', dark: '#0d1117' };
+  const THEME_COLORS = { light: '#EEF3F0', dark: '#062A1D' };
   const COOLDOWN_MS = 2000;          // 같은 번호 연속 중복 방지 쿨다운
   const EMPTY_FRAME_RESET_MS = 700;  // 이 시간 이상 프레임에서 사라져야 같은 번호를 다시 인식
   const MAX_HISTORY = 500;

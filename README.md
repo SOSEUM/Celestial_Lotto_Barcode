@@ -20,6 +20,7 @@
 - **전체 복사 / 목록 공유** — 기록 헤더 아래 2열 큰 버튼으로 배치: `전체 복사`로 모든 스캔 값을 줄바꿈(`\n`)으로 묶어 한 번에 클립보드에 복사(`N개 항목을 복사했습니다`). `목록 공유`는 `navigator.share({ title: '스캔 목록', text })`로 휴대폰 기본 공유 시트(카톡·텔레그램·슬랙·메모 등)를 열고, 미지원 환경에서는 `전체 복사`로 자동 폴백. 기록이 없으면 두 버튼 모두 비활성. `?return=pickle://...`으로 열린 경우 기록이 있으면 기록 영역에도 `복사하고 돌아가기` 버튼이 나타남(기록 전체를 복사한 뒤 복귀).
 - **PWA** — `manifest.json`, 서비스 워커(`sw.js`) 앱 셸 오프라인 캐시(HTML·JS·CSS는 네트워크 우선, 오프라인일 때만 캐시 폴백), 192/512 아이콘. HTTPS(GitHub Pages)에서 홈 화면에 추가 가능.
 - **화면 모드 선택** — 헤더의 3단 버튼으로 `시스템`(기본) / `라이트` / `다크`를 고를 수 있고 `localStorage`(`barcodeScanner.theme.v1`)에 저장돼 재방문·새로고침 후에도 유지됩니다. `라이트`·`다크`는 `html[data-theme]`로 명시적 오버라이드하고, `시스템`은 `prefers-color-scheme`을 그대로 따릅니다. `theme-color` 메타와 `color-scheme`도 현재 테마에 맞춰 바뀝니다.
+- **만든 곳(소슴 SOSEUM)** — 헤더 오른쪽에 Celestial Lotto와 같은 `만든 곳 [소슴 로고]`(로고 높이 28px)를 표시합니다. 색상은 소슴(SOSEUM) 공식 색상 시스템(Deep Emerald `#0A4B33` · Champagne Gold `#C5A15A` · Mist `#EEF3F0` · Ink `#16241E` · Night Emerald `#062A1D` · Light Gold `#D8B978`)으로 구성합니다(라이트: Deep Emerald/Mist, 다크: Night Emerald/Light Gold).
 - **화면** — 모바일 세로 화면 우선, 시스템 설정에 따른 라이트/다크 자동 + 수동 전환, 모든 터치 컨트롤 최소 44px.
 
 ## 파일
@@ -33,6 +34,7 @@
 | `manifest.json` | PWA 매니페스트 |
 | `sw.js` | 서비스 워커 |
 | `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | 앱 아이콘 |
+| `img/soseum-maker-logo.png` | 소슴(SOSEUM) 만든이 로고 (744×366 RGBA, Celestial Lotto와 동일 파일) |
 
 ## 사용법 (안드로이드 크롬)
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>바코드 스캐너</title>
   <meta name="description" content="안드로이드 크롬·아이폰 사파리에서 카메라로 바코드·QR을 바로 스캔하고 기록을 관리하는 웹앱(PWA)">
-  <meta name="theme-color" id="themeColor" content="#f4f6fb">
+  <meta name="theme-color" id="themeColor" content="#EEF3F0">
   <script>
     /* 저장된 화면 모드를 첫 페인트 전에 적용해 깜박임을 막는다. '시스템'이면 아무것도 하지 않는다. */
     try {
@@ -13,7 +13,7 @@
       if (savedTheme === 'light' || savedTheme === 'dark') {
         document.documentElement.setAttribute('data-theme', savedTheme);
         var themeMeta = document.getElementById('themeColor');
-        if (themeMeta) themeMeta.setAttribute('content', savedTheme === 'dark' ? '#0d1117' : '#f4f6fb');
+        if (themeMeta) themeMeta.setAttribute('content', savedTheme === 'dark' ? '#062A1D' : '#EEF3F0');
       }
     } catch (e) {}
   </script>
@@ -25,14 +25,21 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=8">
+  <link rel="stylesheet" href="./styles.css?v=9">
 </head>
 <body>
   <div class="app">
     <header class="app-header">
-      <div class="brand">
-        <img class="brand-icon" src="./icon-192.png" alt="" width="32" height="32">
-        <h1>바코드 스캐너</h1>
+      <div class="header-top">
+        <div class="brand">
+          <img class="brand-icon" src="./icon-192.png" alt="" width="32" height="32">
+          <h1>바코드 스캐너</h1>
+        </div>
+        <!-- 만든 곳: 소슴(SOSEUM) 공식 로고 (Celestial Lotto와 동일) -->
+        <div class="maker">
+          <span class="maker-by">만든 곳</span>
+          <img class="maker-logo" src="./img/soseum-maker-logo.png" alt="소슴 SOSEUM" width="744" height="366">
+        </div>
       </div>
       <div class="header-actions">
         <span id="engineBadge" class="badge" title="인식 엔진">엔진 확인 중…</span>
@@ -155,6 +162,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./zxing.min.js" defer></script>
-  <script src="./app.js?v=8" defer></script>
+  <script src="./app.js?v=9" defer></script>
 </body>
 </html>
