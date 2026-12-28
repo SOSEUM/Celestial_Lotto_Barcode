@@ -7,9 +7,10 @@
 
   const HISTORY_KEY = 'barcodeScanner.history.v1';
   const SETTINGS_KEY = 'barcodeScanner.settings.v1';
+  // 화면 테마 5종(소슴·시스템·라이트·다크·밤하늘) — Celestial Lotto 본 프로그램과 같은 키·순서
   const THEME_KEY = 'barcodeScanner.theme.v1';
-  const THEME_VALUES = ['system', 'light', 'dark'];
-  const THEME_COLORS = { light: '#EEF3F0', dark: '#062A1D' };
+  const THEME_VALUES = ['soseum', 'system', 'light', 'dark', 'cosmic'];
+  const THEME_COLORS = { light: '#F4F6F8', dark: '#14181D', soseum: '#EEF3F0', cosmic: '#0B1020' };
   const COOLDOWN_MS = 2000;          // 같은 번호 연속 중복 방지 쿨다운
   const EMPTY_FRAME_RESET_MS = 700;  // 이 시간 이상 프레임에서 사라져야 같은 번호를 다시 인식
   const MAX_HISTORY = 500;
@@ -90,7 +91,7 @@
   // ---------- 상태 ----------
   let history = loadHistory();
   let settings = loadSettings(); // { continuous: true, beep: true, autoCopy: true }
-  let theme = loadTheme();       // 'system' | 'light' | 'dark' (화면 모드, localStorage에 저장)
+  let theme = loadTheme();       // 'soseum' | 'system' | 'light' | 'dark' | 'cosmic' (화면 테마, localStorage에 저장)
 
   let engineMode = 'none';      // 'native' | 'zxing' | 'none'
   let nativeDetector = null;
@@ -232,13 +233,13 @@
     } catch (e) { /* 저장 실패는 무시 */ }
   }
 
-  // ---------- 화면 모드(테마) ----------
+  // ---------- 화면 테마 ----------
   function loadTheme() {
     try {
       const v = localStorage.getItem(THEME_KEY);
       if (THEME_VALUES.includes(v)) return v;
     } catch (e) { /* 무시 */ }
-    return 'system';
+    return 'soseum';
   }
 
   function saveTheme() {
@@ -256,18 +257,18 @@
   }
 
   function effectiveTheme() {
-    if (theme === 'light' || theme === 'dark') return theme;
+    if (theme === 'light' || theme === 'dark' || theme === 'soseum' || theme === 'cosmic') return theme;
     return systemPrefersDark() ? 'dark' : 'light';
   }
 
-  // html[data-theme] 속성은 '라이트'·'다크'를 고를 때만 붙고, '시스템'이면 떼어
-  // CSS의 @media (prefers-color-scheme: dark)를 그대로 따른다.
+  // html[data-theme]는 '시스템'이 아닌 테마를 고를 때만 붙이고, '시스템'이면 떼어
+  // CSS의 @media (prefers-color-scheme: dark)를 그대로 따르게 한다.
   function applyTheme() {
     const root = document.documentElement;
     if (theme === 'system') root.removeAttribute('data-theme');
     else root.setAttribute('data-theme', theme);
     const meta = document.getElementById('themeColor');
-    if (meta) meta.setAttribute('content', THEME_COLORS[effectiveTheme()]);
+    if (meta) meta.setAttribute('content', THEME_COLORS[effectiveTheme()] || '#EEF3F0');
     document.querySelectorAll('.theme-btn').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.themeChoice === theme));
     });

@@ -7,15 +7,24 @@
   <meta name="description" content="안드로이드 크롬·아이폰 사파리에서 카메라로 바코드·QR을 바로 스캔하고 기록을 관리하는 웹앱(PWA)">
   <meta name="theme-color" id="themeColor" content="#EEF3F0">
   <script>
-    /* 저장된 화면 모드를 첫 페인트 전에 적용해 깜박임을 막는다. '시스템'이면 아무것도 하지 않는다. */
-    try {
-      var savedTheme = localStorage.getItem('barcodeScanner.theme.v1');
-      if (savedTheme === 'light' || savedTheme === 'dark') {
-        document.documentElement.setAttribute('data-theme', savedTheme);
-        var themeMeta = document.getElementById('themeColor');
-        if (themeMeta) themeMeta.setAttribute('content', savedTheme === 'dark' ? '#062A1D' : '#EEF3F0');
-      }
-    } catch (e) {}
+    /* 저장된 화면 테마를 첫 페인트 전에 적용해 깜박임을 막는다.
+       테마 5종: soseum(첫 실행 기본) · system(OS 화면 모드 따름) · light · dark · cosmic */
+    (function () {
+      try {
+        var saved = localStorage.getItem('barcodeScanner.theme.v1');
+        var valid = { soseum: 1, system: 1, light: 1, dark: 1, cosmic: 1 };
+        if (!saved || !valid[saved]) saved = 'soseum';
+        var effective = saved;
+        if (saved === 'system') {
+          effective = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+        } else {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+        var colors = { light: '#F4F6F8', dark: '#14181D', soseum: '#EEF3F0', cosmic: '#0B1020' };
+        var meta = document.getElementById('themeColor');
+        if (meta) meta.setAttribute('content', colors[effective] || '#EEF3F0');
+      } catch (e) {}
+    })();
   </script>
   <meta name="color-scheme" content="light dark">
   <meta name="mobile-web-app-capable" content="yes">
@@ -25,7 +34,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=9">
+  <link rel="stylesheet" href="./styles.css?v=10">
 </head>
 <body>
   <div class="app">
@@ -45,10 +54,12 @@
         <span id="engineBadge" class="badge" title="인식 엔진">엔진 확인 중…</span>
         <button id="btnInstall" class="btn small primary" type="button" hidden>홈 화면에 추가</button>
       </div>
-      <div class="theme-switch" id="themeSwitch" role="group" aria-label="화면 모드">
-        <button type="button" class="theme-btn" data-theme-choice="system" aria-pressed="true">시스템</button>
+      <div class="theme-switch" id="themeSwitch" role="group" aria-label="화면 테마">
+        <button type="button" class="theme-btn" data-theme-choice="soseum" aria-pressed="true">소슴</button>
+        <button type="button" class="theme-btn" data-theme-choice="system" aria-pressed="false">시스템</button>
         <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="false">라이트</button>
         <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false">다크</button>
+        <button type="button" class="theme-btn" data-theme-choice="cosmic" aria-pressed="false">밤하늘</button>
       </div>
     </header>
 
@@ -162,6 +173,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./zxing.min.js" defer></script>
-  <script src="./app.js?v=9" defer></script>
+  <script src="./app.js?v=10" defer></script>
 </body>
 </html>

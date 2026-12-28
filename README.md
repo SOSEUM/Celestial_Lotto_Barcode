@@ -3,7 +3,7 @@
 안드로이드 크롬과 아이폰 사파리에서 카메라로 바코드·QR 코드를 바로 스캔하고, 기록·메모·CSV 내보내기를 할 수 있는 설치형 웹앱(PWA)입니다.
 
 - 배포 주소: <https://soseum.github.io/Celestial_Lotto_Barcode/>
-- 지금 판: v9 (2026-12-28)
+- 지금 판: v10 (2026-12-29)
 - 저장소: `SOSEUM/Celestial_Lotto_Barcode`의 `main`이 기준이고, `meobius72/barcode-scanner`의 `main`은 같은 소스의 사본입니다. 고치면 두 곳에 같은 커밋을 올립니다.
 - 서버 없음: 모든 처리는 브라우저(기기) 안에서 이루어지며, 카메라 영상은 어디로도 전송되지 않습니다. 스캔 기록은 브라우저 `localStorage`에만 저장됩니다.
 
@@ -22,9 +22,9 @@
 - **기록 관리** — `localStorage` 저장(최근 500건), 항목별 메모, 개별 삭제, 전체 삭제(인라인 2단계 확인), CSV 내보내기(UTF-8 BOM, 엑셀 한글 호환).
 - **전체 복사 / 목록 공유** — 기록 헤더 아래 2열 큰 버튼으로 배치: `전체 복사`로 모든 스캔 값을 줄바꿈(`\n`)으로 묶어 한 번에 클립보드에 복사(`N개 항목을 복사했습니다`). `목록 공유`는 `navigator.share({ title: '스캔 목록', text })`로 휴대폰 기본 공유 시트(카톡·텔레그램·슬랙·메모 등)를 열고, 미지원 환경에서는 `전체 복사`로 자동 폴백. 기록이 없으면 두 버튼 모두 비활성. `?return=pickle://...`으로 열린 경우 기록이 있으면 기록 영역에도 `복사하고 돌아가기` 버튼이 나타남(기록 전체를 복사한 뒤 복귀).
 - **PWA** — `manifest.json`, 서비스 워커(`sw.js`) 앱 셸 오프라인 캐시(HTML·JS·CSS는 네트워크 우선, 오프라인일 때만 캐시 폴백), 192/512 아이콘. HTTPS(GitHub Pages)에서 홈 화면에 추가 가능.
-- **화면 모드 선택** — 헤더의 3단 버튼으로 `시스템`(기본) / `라이트` / `다크`를 고를 수 있고 `localStorage`(`barcodeScanner.theme.v1`)에 저장돼 재방문·새로고침 후에도 유지됩니다. `라이트`·`다크`는 `html[data-theme]`로 명시적 오버라이드하고, `시스템`은 `prefers-color-scheme`을 그대로 따릅니다. `theme-color` 메타와 `color-scheme`도 현재 테마에 맞춰 바뀝니다.
-- **만든 곳(소슴 SOSEUM)** — 헤더 오른쪽에 Celestial Lotto와 같은 `만든 곳 [소슴 로고]`(로고 높이 28px)를 표시합니다. 색상은 소슴(SOSEUM) 공식 색상 시스템(Deep Emerald `#0A4B33` · Champagne Gold `#C5A15A` · Mist `#EEF3F0` · Ink `#16241E` · Night Emerald `#062A1D` · Light Gold `#D8B978`)으로 구성합니다(라이트: Deep Emerald/Mist, 다크: Night Emerald/Light Gold).
-- **화면** — 모바일 세로 화면 우선, 시스템 설정에 따른 라이트/다크 자동 + 수동 전환, 모든 터치 컨트롤 최소 44px.
+- **화면 테마 5종** — 헤더 아래 5칸 버튼으로 `소슴`(첫 실행 기본) / `시스템` / `라이트` / `다크` / `밤하늘`을 고를 수 있고 `localStorage`(`barcodeScanner.theme.v1`)에 저장돼 재방문·새로고침 후에도 유지됩니다. `소슴`·`라이트`·`다크`·`밤하늘`은 `html[data-theme]`로 명시적 오버라이드하고, `시스템`은 `prefers-color-scheme`을 그대로 따릅니다. `theme-color` 메타와 `color-scheme`, 스캔 가이드 레이저·포커스 링·소슴 로고 칩도 현재 테마에 맞춰 바뀝니다. 색 값은 Celestial Lotto 본 프로그램(a5a68fd)의 5종 팔레트와 같습니다.
+- **만든 곳(소슴 SOSEUM)** — 헤더 오른쪽에 Celestial Lotto와 같은 `만든 곳 [소슴 로고]`(로고 높이 28px)를 표시합니다. 다크 계열(`다크`, `밤하늘`, 그리고 `시스템`이 다크일 때)에서는 로고를 Mist(`#EEF3F0`) 칩 위에 올립니다.
+- **화면** — 모바일 세로 화면 우선, 5종 테마(첫 실행 기본 소슴), 모든 터치 컨트롤 최소 44px.
 
 ## 파일
 
@@ -48,7 +48,7 @@
              └─ 스캔 기록 ─ 메모, 전체 복사, 목록 공유, CSV
 ```
 
-서버가 없는 한 화면짜리 앱입니다. 기기에 저장하는 이름은 `barcodeScanner.history.v1`(기록), `barcodeScanner.settings.v1`(설정), `barcodeScanner.theme.v1`(화면 모드)입니다. 화면 파일을 고치면 `index.html`의 `?v=`와 `sw.js`의 캐시 이름을 함께 올립니다.
+서버가 없는 한 화면짜리 앱입니다. 기기에 저장하는 이름은 `barcodeScanner.history.v1`(기록), `barcodeScanner.settings.v1`(설정), `barcodeScanner.theme.v1`(화면 테마)입니다. 화면 파일을 고치면 `index.html`의 `?v=`와 `sw.js`의 캐시 이름을 함께 올립니다.
 
 ## 사용법 (안드로이드 크롬)
 
