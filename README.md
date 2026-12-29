@@ -5,7 +5,7 @@
 - 배포 주소: <https://soseum.github.io/Celestial_Lotto_Barcode/>
 - 지금 판: v13 (2026-12-29)
 - 저장소: `SOSEUM/Celestial_Lotto_Barcode`의 `main`이 기준이고, `meobius72/barcode-scanner`의 `main`은 같은 소스의 사본입니다. 고치면 두 곳에 같은 커밋을 올립니다.
-- 서버 없음: 모든 처리는 브라우저(기기) 안에서 이루어지며, 카메라 영상은 어디로도 전송되지 않습니다. 스캔 기록은 브라우저 `localStorage`에만 저장됩니다.
+- 서버 없음: 모든 처리는 브라우저(기기) 안에서 이루어지며, 카메라 영상은 어디로도 전송되지 않습니다. 스캔 기록은 저장하지 않고 앱을 연 동안에만 보여 줍니다.
 
 ## 기능
 
@@ -32,7 +32,7 @@
 | 파일 | 설명 |
 |---|---|
 | `index.html` | 앱 화면 |
-| `styles.css` | 스타일(라이트/다크) |
+| `styles.css` | 스타일(화면 테마 5종) |
 | `app.js` | 카메라·스캔·기록 로직 |
 | `zxing.min.js` | ZXing 폴백 엔진 — `@zxing/library` 0.21.3 UMD 빌드 (Apache-2.0, unpkg에서 받은 단일 번들) |
 | `manifest.json` | PWA 매니페스트 |
