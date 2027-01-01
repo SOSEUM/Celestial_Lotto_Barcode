@@ -1181,3 +1181,287 @@ html[data-theme="cosmic"] .maker-logo {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+
+/* ============================================================
+ * v14 추가분
+ *  1) 전체 복사 가시성 — 결과 카드 버튼 + 2건 이상일 때 하단 고정 미니 바
+ *  2) 미인식 카드(미리보기 · 직접 입력 · 보정 재시도 · 다른 사진 · 닫기)와 ‘미인식 N건’ 배지
+ *  3) 카메라 인식 힌트 배너
+ *  모든 색은 테마 변수(--surface · --text · --danger · --danger-soft 등)만 사용해 5종 테마에서 대비를 유지한다.
+ * ============================================================ */
+
+/* ---------- 1) 전체 복사 ---------- */
+/* 결과 카드 버튼 줄: 전체 복사는 한 줄을 다 써서 눈에 띄게 */
+.result-actions .btn.result-copy-all {
+  flex: 1 1 100%;
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.result-actions .btn.result-copy-all[hidden] { display: none; }
+
+/* 2건 이상 기록이 쌓이면 화면 하단에 고정되는 미니 바 */
+.sticky-bulk-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.16);
+  color-scheme: inherit;
+}
+.sticky-bulk-bar[hidden] { display: none; }
+
+.sticky-bulk-inner {
+  max-width: 536px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sticky-bulk-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sticky-count {
+  flex: none;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--primary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sticky-bulk-row .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.sticky-return { width: 100%; }
+.sticky-return[hidden] { display: none; }
+
+/* 바가 뜨는 동안 본문 끝과 토스트가 바에 가리지 않게 아래 여유를 준다 */
+body.has-sticky-bulk .app {
+  padding-bottom: calc(var(--sticky-bar-h, 64px) + 28px);
+}
+body.has-sticky-bulk .toast {
+  bottom: calc(var(--sticky-bar-h, 64px) + 22px + env(safe-area-inset-bottom));
+}
+
+/* ---------- 2) 미인식 ---------- */
+.unrec-card {
+  border-color: var(--danger);
+}
+.unrec-card.fail-flash { animation: unrec-flash 0.7s ease-out; }
+
+@keyframes unrec-flash {
+  0% { box-shadow: 0 0 0 0 var(--danger), var(--shadow); }
+  100% { box-shadow: 0 0 0 12px rgba(0, 0, 0, 0), var(--shadow); }
+}
+
+.unrec-lead {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.unrec-lead b { color: var(--text); font-weight: 800; }
+
+/* ‘스캔 기록’ 제목 옆 배지 — 미인식이 0건이면 숨긴다 */
+.unrec-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 9px;
+  border: 1px solid var(--danger);
+  border-radius: 999px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+.unrec-badge[hidden] { display: none; }
+
+.unrec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.unrec-item {
+  padding: 10px;
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.unrec-item.fail-flash { animation: unrec-flash 0.7s ease-out; }
+
+.unrec-thumb {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: 160px;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.unrec-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.unrec-tag {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.unrec-time {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.unrec-attempts {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+.unrec-name {
+  font-size: 12px;
+  color: var(--muted);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.unrec-x {
+  flex: none;
+  margin-left: auto;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.unrec-x:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+.unrec-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.unrec-actions .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.unrec-manual-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.unrec-manual-form[hidden] { display: none; }
+
+.unrec-manual-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.unrec-manual-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;   /* 아이폰 사파리 확대 방지 */
+}
+.unrec-manual-input::placeholder { color: var(--muted); opacity: 1; }
+.unrec-manual-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+.unrec-manual-btns { display: flex; gap: 6px; }
+.unrec-manual-btns .btn { flex: 1 1 0; min-width: 0; }
+
+/* 실패 토스트: 성공(테마 기본)과 다른 강조 색으로 구분 */
+.toast.fail {
+  background: var(--danger);
+  color: var(--danger-solid-ink);
+}
+
+/* ---------- 3) 카메라 인식 힌트 배너 ---------- */
+.cam-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.cam-hint[hidden] { display: none; }
+
+.cam-hint-msg {
+  flex: 1 1 180px;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.cam-hint-msg b { font-weight: 800; color: var(--accent-ink); }
+
+.cam-hint-btn { flex: 0 0 auto; }

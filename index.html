@@ -41,7 +41,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=13">
+  <link rel="stylesheet" href="./styles.css?v=14">
 </head>
 <body>
   <div class="app">
@@ -86,6 +86,12 @@
             <span class="msg-icon" aria-hidden="true">▣</span>
             <span id="viewportMsgText">‘카메라 시작’을 누르면 바코드를 자동으로 인식합니다</span>
           </div>
+        </div>
+
+        <!-- v14: 카메라를 켜고 3.5~4초가 지나도 아무것도 인식하지 못하면 가이드 상자 아래에 뜨는 힌트 -->
+        <div id="camHint" class="cam-hint" role="status" aria-live="polite" hidden>
+          <p class="cam-hint-msg">아직 인식하지 못했어요. <b>빛 반사</b>를 피하고 <b>조금 멀리·가까이</b> 맞춰 보세요. 🔦 손전등·줌(확대)도 써 보세요.</p>
+          <button id="btnCamHintPhoto" class="btn small primary cam-hint-btn" type="button">📷 사진 찍어 크게 읽기</button>
         </div>
 
         <div class="cam-actions">
@@ -141,14 +147,26 @@
           <button id="btnCopy" class="btn primary" type="button" disabled>번호 복사</button>
           <button id="btnSavePhoto" class="btn" type="button" disabled>사진 저장</button>
           <button id="btnResume" class="btn" type="button" hidden>다시 스캔</button>
+          <!-- v14: 마지막 인식 결과 카드에서도 전체 복사 — 기록이 있을 때만 보인다 -->
+          <button id="btnCopyAllResult" class="btn result-copy-all" type="button" hidden>전체 복사 (0)</button>
         </div>
         <button id="btnReturn" class="btn primary result-return" type="button" hidden>복사하고 돌아가기</button>
+      </section>
+
+      <!-- v14: 미인식(사진에서 바코드를 읽지 못한 건) — 메모리에만 두는 임시 항목 -->
+      <section class="card unrec-card" id="unrecognizedCard" aria-labelledby="unrecTitle" hidden>
+        <div class="card-title-row">
+          <h2 class="card-title" id="unrecTitle">미인식 <span id="unrecCount" class="count">0</span></h2>
+          <button id="btnUnrecCloseAll" class="btn tiny" type="button">모두 닫기</button>
+        </div>
+        <p class="unrec-lead">사진에서 바코드를 읽지 못했습니다. 사진을 보며 <b>직접 입력</b>하거나 <b>보정 재시도</b>·<b>다른 사진</b>으로 다시 읽어 보세요.</p>
+        <ul id="unrecognizedList" class="unrec-list"></ul>
       </section>
 
       <!-- 기록 -->
       <section class="card history-card" aria-labelledby="historyTitle">
         <div class="history-head">
-          <h2 class="card-title" id="historyTitle">스캔 기록 <span id="historyCount" class="count">0</span></h2>
+          <h2 class="card-title" id="historyTitle">스캔 기록 <span id="historyCount" class="count">0</span><span id="unrecognizedBadge" class="unrec-badge" hidden>미인식 0건</span></h2>
           <div class="history-tools">
             <button id="btnExport" class="btn small" type="button">CSV 내보내기</button>
             <button id="btnClear" class="btn small danger" type="button">전체 삭제</button>
@@ -178,6 +196,18 @@
 
       <p class="privacy-note">카메라 영상은 기기 밖으로 전송되지 않으며, 스캔 기록은 앱을 연 동안에만 표시되고 저장되지 않습니다.</p>
     </main>
+  </div>
+
+  <!-- v14: 2건 이상 인식되면 화면 하단에 고정되는 일괄 작업 미니 바 -->
+  <div id="stickyBulkBar" class="sticky-bulk-bar" role="region" aria-label="스캔 기록 일괄 작업" hidden>
+    <div class="sticky-bulk-inner">
+      <div class="sticky-bulk-row">
+        <span class="sticky-count" id="stickyCount">0건 인식</span>
+        <button id="stickyCopyAll" class="btn small primary" type="button">전체 복사</button>
+        <button id="stickyShareAll" class="btn small" type="button">목록 공유</button>
+      </div>
+      <button id="stickyReturnBulk" class="btn small primary sticky-return" type="button" hidden>복사하고 돌아가기</button>
+    </div>
   </div>
 
   <!-- v13: 테마 문제 해결 안내 모달 (닫기 버튼·바깥 클릭·ESC로 닫힘) -->
@@ -217,6 +247,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./zxing.min.js" defer></script>
-  <script src="./app.js?v=13" defer></script>
+  <script src="./app.js?v=14" defer></script>
 </body>
 </html>
